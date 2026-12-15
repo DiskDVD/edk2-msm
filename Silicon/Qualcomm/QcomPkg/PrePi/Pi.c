@@ -101,16 +101,23 @@ PrePiMain(
   // PERF_START (NULL, "PEI", NULL, StartTimeStamp);
 
   // SEC phase needs to run library constructors by hand.
+  DEBUG((EFI_D_INFO, "ProcessLibraryConstructorList In \n"));
   ProcessLibraryConstructorList();
+  DEBUG((EFI_D_INFO, "ProcessLibraryConstructorList Out %r\n", Status));
 
   // Assume the FV that contains the SEC (our code) also contains a compressed FV.
   DEBUG((EFI_D_INFO, "DecompressFirstFv In \n"));
+  DEBUG((EFI_D_INFO, "FdBase=0x%llx FdSize=0x%x FvBase=0x%llx FvSize=0x%x\n",
+         PcdGet64(PcdFdBaseAddress), PcdGet32(PcdFdSize),
+         PcdGet64(PcdFvBaseAddress), PcdGet32(PcdFvSize)));
   Status = DecompressFirstFv();
+  DEBUG((EFI_D_INFO, "DecompressFirstFv Out %r\n", Status));
   ASSERT_EFI_ERROR (Status);
 
   // Load the DXE Core and transfer control to it
   DEBUG((EFI_D_INFO, "LoadDxeCoreFromFv In \n"));
   Status = LoadDxeCoreFromFv(NULL, 0);
+  DEBUG((EFI_D_INFO, "LoadDxeCoreFromFv Out %r\n", Status));
   ASSERT_EFI_ERROR (Status);
 }
 
