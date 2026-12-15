@@ -100,9 +100,16 @@ MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 UefiMemorySize)
   fdt *Fdt;
 
   Fdt = GetFdt();
-  ASSERT(Fdt != NULL);
+  if (Fdt == NULL) {
+    /* SDM632/ZB633KL stage-1: ABL does not leave a DTB at PcdDeviceTreeStore
+       when booting our image from the boot partition, so GetFdt() returns NULL.
+       The platform memory map is already baked into PlatformMemoryMapLib;
+       fall back to PcdSystemMemorySize for the 4G/6G/8G config selection. */
+    DEBUG((EFI_D_ERROR, "GetFdt() returned NULL, using PcdSystemMemorySize for MemoryTotal\n"));
+    MemoryTotal = (UINTN)PcdGet64(PcdSystemMemorySize);
+  }
 
-  while (fdt_get_memory(Fdt, (int)Node, (uint64_t*)&MemoryBase, (uint64_t*)&MemorySize)) {
+  while ((Fdt != NULL) && fdt_get_memory(Fdt, (int)Node, (uint64_t*)&MemoryBase, (uint64_t*)&MemorySize)) {
     MemoryTotal += MemorySize;
     DEBUG((
       EFI_D_INFO,
