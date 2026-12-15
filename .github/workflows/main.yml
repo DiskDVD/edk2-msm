@@ -2,6 +2,8 @@ name: Build ZB633KL UEFI
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ zb633kl ]
 
 jobs:
   build:

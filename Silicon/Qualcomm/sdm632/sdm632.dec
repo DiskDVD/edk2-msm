@@ -1,0 +1,13 @@
+[Defines]
+  DEC_SPECIFICATION              = 0x0001001A
+  PACKAGE_NAME                   = sdm632Pkg
+  PACKAGE_GUID                   = 4cb6b408-aa09-4702-93b1-aa80a27872b7
+  PACKAGE_VERSION                = 1.0
+
+[Includes]
+  Include
+
+[Guids]
+  gsdm632PkgTokenSpaceGuid        = { 0x32cba3d5, 0x05df, 0x4f84, {0x93, 0x5d, 0x9a, 0x61, 0x8a, 0xf5, 0x5a, 0x79 } }
+
+[PcdsFixedAtBuild.common]
