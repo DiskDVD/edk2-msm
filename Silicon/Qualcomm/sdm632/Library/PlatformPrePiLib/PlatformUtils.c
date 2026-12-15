@@ -58,26 +58,9 @@ RamLogInit(VOID)
   mRamLogInit = TRUE;
 }
 
-STATIC VOID
-RamLogWrite(IN CONST CHAR8 *Str, IN UINTN Len)
-{
-  CHAR8 *Ring;
-  UINTN  Off;
-
-  if (!mRamLogInit) {
-    return;
-  }
-  Ring = (CHAR8 *)(UINTN)(RAMLOG_BASE + 16);
-  Off  = mRamLogPos;
-  for (UINTN i = 0; i < Len; i++) {
-    Ring[Off] = Str[i];
-    Off = (Off + 1) % (RAMLOG_SIZE - 16);
-  }
-  mRamLogPos    = Off;
-  mRamLogTotal += Len;
-  ((UINT32 *)(UINTN)RAMLOG_BASE)[1] = (UINT32)mRamLogPos;
-  ((UINT32 *)(UINTN)RAMLOG_BASE)[2] = (UINT32)mRamLogTotal;
-}
+/* NOTE: log bytes themselves are mirrored into this ring by
+   FrameBufferSerialPortLib::RamLogMirror() on every SerialPortWrite.
+   This file only initializes/clears the ring header at boot. */
 
 VOID UartInit(VOID)
 {
