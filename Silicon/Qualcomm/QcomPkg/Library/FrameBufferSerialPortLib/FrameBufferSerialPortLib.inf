@@ -30,11 +30,13 @@
   CacheMaintenanceLib
   TimerLib
 
+[FixedPcd]
+  gQcomTokenSpaceGuid.PcdRamLogBase
+  gQcomTokenSpaceGuid.PcdRamLogSize
+
 [Pcd]
   gQcomTokenSpaceGuid.PcdMipiFrameBufferAddress
   gQcomTokenSpaceGuid.PcdMipiFrameBufferWidth
   gQcomTokenSpaceGuid.PcdMipiFrameBufferHeight
   gQcomTokenSpaceGuid.PcdMipiFrameBufferPixelBpp
   gQcomTokenSpaceGuid.PcdMipiFrameBufferDelay
-  gQcomTokenSpaceGuid.PcdRamLogBase
-  gQcomTokenSpaceGuid.PcdRamLogSize
