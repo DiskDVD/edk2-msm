@@ -114,10 +114,42 @@ PrePiMain(
   DEBUG((EFI_D_INFO, "DecompressFirstFv Out %r\n", Status));
   ASSERT_EFI_ERROR (Status);
 
-  // Load the DXE Core and transfer control to it
+  // Load the DXE Core and transfer control to it (bisect markers, SDM632 stage-1)
   DEBUG((EFI_D_INFO, "LoadDxeCoreFromFv In \n"));
-  Status = LoadDxeCoreFromFv(NULL, 0);
-  DEBUG((EFI_D_INFO, "LoadDxeCoreFromFv Out %r\n", Status));
+  {
+    EFI_PEI_FV_HANDLE     VolumeHandle;
+    EFI_PEI_FILE_HANDLE   FileHandle = NULL;
+    VOID                 *PeCoffImage;
+    EFI_PHYSICAL_ADDRESS  ImageAddress;
+    UINT64                ImageSize;
+    EFI_PHYSICAL_ADDRESS  EntryPoint;
+    EFI_FV_FILE_INFO      FvFileInfo;
+    VOID                 *Hob;
+
+    Status = FfsAnyFvFindFirstFile (EFI_FV_FILETYPE_DXE_CORE, &VolumeHandle, &FileHandle);
+    DEBUG((EFI_D_INFO, "FindDxeCoreFile %r handle=%p vol=%p\n", Status, FileHandle, VolumeHandle));
+    ASSERT_EFI_ERROR (Status);
+
+    Status = FfsFindSectionData (EFI_SECTION_PE32, FileHandle, &PeCoffImage);
+    DEBUG((EFI_D_INFO, "FindPe32Section %r img=%p\n", Status, PeCoffImage));
+    ASSERT_EFI_ERROR (Status);
+
+    Status = LoadPeCoffImage (PeCoffImage, &ImageAddress, &ImageSize, &EntryPoint);
+    DEBUG((EFI_D_INFO, "LoadPeCoffImage %r at 0x%llx size=0x%llx entry=0x%llx\n",
+           Status, (UINT64)ImageAddress, (UINT64)ImageSize, (UINT64)EntryPoint));
+    ASSERT_EFI_ERROR (Status);
+
+    Status = FfsGetFileInfo (FileHandle, &FvFileInfo);
+    DEBUG((EFI_D_INFO, "GetFileInfo %r\n", Status));
+    BuildModuleHob (&FvFileInfo.FileName, ImageAddress,
+                    EFI_SIZE_TO_PAGES ((UINT32)ImageSize) * EFI_PAGE_SIZE, EntryPoint);
+
+    Hob = GetHobList ();
+    DEBUG((EFI_D_INFO, "JumpDxeCore entry=0x%llx hob=%p\n", (UINT64)EntryPoint, Hob));
+    ((VOID (*)(VOID *))(UINTN)EntryPoint) (Hob);
+    DEBUG((EFI_D_INFO, "DxeCore returned (should not happen)\n"));
+    ASSERT (FALSE);
+  }
   ASSERT_EFI_ERROR (Status);
 }
 
