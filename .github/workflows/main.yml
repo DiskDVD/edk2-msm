@@ -21,10 +21,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential uuid-dev clang llvm iasl nasm gcc-aarch64-linux-gnu abootimg python3-pil python3-git python-is-python3 gettext device-tree-compiler
 
-      - name: Build UEFI image for zb633kl
+      - name: Build UEFI image for zb633kl (DEBUG)
         run: |
           chmod +x build.sh
-          ./build.sh --device zb633kl
+          ./build.sh --device zb633kl --release DEBUG
 
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4

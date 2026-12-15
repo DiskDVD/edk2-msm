@@ -38,6 +38,7 @@
   gQcomTokenSpaceGuid.PcdMipiFrameBufferAddress
   gQcomTokenSpaceGuid.PcdMipiFrameBufferWidth
   gQcomTokenSpaceGuid.PcdMipiFrameBufferHeight
+  gQcomTokenSpaceGuid.PcdMipiFrameBufferPixelBpp
 
 [Guids]
   gEfiMdeModulePkgTokenSpaceGuid

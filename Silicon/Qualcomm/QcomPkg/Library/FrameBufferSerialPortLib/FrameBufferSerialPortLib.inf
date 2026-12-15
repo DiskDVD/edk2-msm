@@ -36,3 +36,5 @@
   gQcomTokenSpaceGuid.PcdMipiFrameBufferHeight
   gQcomTokenSpaceGuid.PcdMipiFrameBufferPixelBpp
   gQcomTokenSpaceGuid.PcdMipiFrameBufferDelay
+  gQcomTokenSpaceGuid.PcdRamLogBase
+  gQcomTokenSpaceGuid.PcdRamLogSize

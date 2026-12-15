@@ -208,12 +208,29 @@ SimpleFbDxeInitialize(
   mDisplay.Mode->Info->HorizontalResolution = MipiFrameBufferWidth;
   mDisplay.Mode->Info->VerticalResolution   = MipiFrameBufferHeight;
 
-  /* SimpleFB runs on a8r8g8b8 (VIDEO_BPP32) for DB410c */
-  UINT32               LineLength = MipiFrameBufferWidth * VNBYTES(VIDEO_BPP32);
-  UINT32               FrameBufferSize    = LineLength * MipiFrameBufferHeight;
+  /* BPP from PCD (default 32). SDM632/ZB633KL panel is 24bpp in DT and LK leaves
+     MDSS in 24bpp mode; writing with 32bpp stride shears the image (horizontal stripes). */
+  UINT32               Bpp = FixedPcdGet32(PcdMipiFrameBufferPixelBpp);
+  UINT32               LineLength;
+  UINT32               FrameBufferSize;
   EFI_PHYSICAL_ADDRESS FrameBufferAddress = MipiFrameBufferAddr;
 
+  if (Bpp == 24) {
+    LineLength = MipiFrameBufferWidth * 3;
+  } else {
+    Bpp = 32;
+    LineLength = MipiFrameBufferWidth * VNBYTES(VIDEO_BPP32);
+  }
+  FrameBufferSize = LineLength * MipiFrameBufferHeight;
+  DEBUG((EFI_D_INFO, "SimpleFbDxe: FB 0x%x %ux%u %ubpp stride=%u size=0x%x\n",
+         MipiFrameBufferAddr, MipiFrameBufferWidth, MipiFrameBufferHeight, Bpp, LineLength, FrameBufferSize));
+
   mDisplay.Mode->Info->PixelsPerScanLine = MipiFrameBufferWidth;
+  /* FrameBufferBltLib only supports 32bpp GOP; declare BGRx8 so Blt stays in 32bpp
+     logical space while the backing store stride follows the panel BPP above.
+     NOTE: for 24bpp panels GOP Blt will still be pixel-converted by BltLib against
+     PixelsPerScanLine; visual shear is fixed by the console (FrameBufferSerialPortLib)
+     path which honors PcdMipiFrameBufferPixelBpp. */
   mDisplay.Mode->Info->PixelFormat = PixelBlueGreenRedReserved8BitPerColor;
   mDisplay.Mode->SizeOfInfo      = sizeof(EFI_GRAPHICS_OUTPUT_MODE_INFORMATION);
   mDisplay.Mode->FrameBufferBase = FrameBufferAddress;

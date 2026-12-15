@@ -19,6 +19,11 @@
 [PcdsFixedAtBuild.common]
   gQcomTokenSpaceGuid.PcdMipiFrameBufferWidth|720
   gQcomTokenSpaceGuid.PcdMipiFrameBufferHeight|1520
+  # Panel inx6301 is 24bpp in DT (qcom,mdss-dsi-bpp = 0x18); LK leaves MDSS in 24bpp mode.
+  # Must match, otherwise SimpleFb/FrameBufferSerialPort write with wrong stride -> horizontal stripes.
+  gQcomTokenSpaceGuid.PcdMipiFrameBufferPixelBpp|24
+  gQcomTokenSpaceGuid.PcdMipiFrameBufferVisibleWidth|720
+  gQcomTokenSpaceGuid.PcdMipiFrameBufferVisibleHeight|1520
 
   # Simple Init
   gSimpleInitTokenSpaceGuid.PcdGuiDefaultDPI|288

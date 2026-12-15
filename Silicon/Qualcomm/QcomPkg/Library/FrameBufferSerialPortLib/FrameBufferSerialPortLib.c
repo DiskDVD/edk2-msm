@@ -24,6 +24,41 @@ UINTN gHeight = FixedPcdGet32(PcdMipiFrameBufferHeight);
 UINTN gBpp    = FixedPcdGet32(PcdMipiFrameBufferPixelBpp);
 UINTN delay = FixedPcdGet32(PcdMipiFrameBufferDelay);
 
+/* RAM debug ring mirror (SDM632/ZB633KL stage-1, no UART adapter).
+   Mirrors every SerialPortWrite byte into PcdRamLog ring so the log
+   survives reboot and can be dumped from Android with root. */
+#define RAMLOG_MAGIC 0x3333425AUL /* 'ZB33' */
+STATIC VOID
+RamLogMirror(IN CONST UINT8 *Buffer, IN UINTN NumberOfBytes)
+{
+  UINT32  Base = FixedPcdGet32(PcdRamLogBase);
+  UINT32  Size = FixedPcdGet32(PcdRamLogSize);
+  UINT32 *Hdr;
+  UINT32  Pos;
+  UINT32  RingSize;
+  CHAR8  *Ring;
+
+  if (Base == 0 || Size <= 16) {
+    return;
+  }
+  Hdr = (UINT32 *)(UINTN)Base;
+  if (Hdr[0] != RAMLOG_MAGIC) {
+    ZeroMem((VOID *)(UINTN)Base, Size);
+    Hdr[0] = RAMLOG_MAGIC;
+    Hdr[1] = 0;
+    Hdr[2] = 0;
+  }
+  RingSize = Size - 16;
+  Pos      = Hdr[1] % RingSize;
+  Ring     = (CHAR8 *)(UINTN)(Base + 16);
+  for (UINTN i = 0; i < NumberOfBytes; i++) {
+    Ring[Pos] = (CHAR8)Buffer[i];
+    Pos = (Pos + 1) % RingSize;
+  }
+  Hdr[1] = Pos;
+  Hdr[2] += (UINT32)NumberOfBytes;
+}
+
 // Module-used internal routine
 void FbConPutCharWithFactor(char c, int type, unsigned scale_factor);
 
@@ -264,20 +299,21 @@ void FbConDrawglyph(
   }
 }
 
-/* TODO: Take stride into account */
 void FbConScrollUp(void)
 {
-  unsigned short *dst   = (void *)FixedPcdGet32(PcdMipiFrameBufferAddress);
-  unsigned short *src   = dst + (gWidth * FONT_HEIGHT);
-  unsigned        count = gWidth * (gHeight - FONT_HEIGHT);
+  /* BPP-aware scroll: shift whole rows up by FONT_HEIGHT and clear the last row.
+     Previous version copied unsigned short (16bpp assumption), corrupting 24/32bpp screens. */
+  CHAR8        *Base  = (CHAR8 *)(UINTN)FixedPcdGet32(PcdMipiFrameBufferAddress);
+  UINTN         BpB   = gBpp / 8;
+  UINTN         Pitch = gWidth * BpB;
+  UINTN         Shift = Pitch * FONT_HEIGHT;
 
-  while (count--) {
-    *dst++ = *src++;
-  }
-
-  count = gWidth * FONT_HEIGHT;
-  while (count--) {
-    *dst++ = m_Color.Background;
+  CopyMem(Base, Base + Shift, Pitch * (gHeight - FONT_HEIGHT));
+  for (UINTN i = 0; i < gWidth * FONT_HEIGHT; i++) {
+    CHAR8 *Px = Base + Pitch * (gHeight - FONT_HEIGHT) + i * BpB;
+    for (UINTN k = 0; k < BpB; k++) {
+      Px[k] = (CHAR8)((m_Color.Background >> (k * 8)) & 0xFF);
+    }
   }
 
   FbConFlush();
@@ -305,6 +341,7 @@ SerialPortWrite(IN UINT8 *Buffer, IN UINTN NumberOfBytes)
   UINTN        InterruptState = ArmGetInterruptState();
   ArmDisableInterrupts();
 
+  RamLogMirror(Buffer, NumberOfBytes);
   while (Buffer < Final) {
     FbConPutCharWithFactor(*Buffer++, FBCON_COMMON_MSG, SCALE_FACTOR);
   }
@@ -325,6 +362,7 @@ SerialPortWriteCritical(IN UINT8 *Buffer, IN UINTN NumberOfBytes)
   ArmDisableInterrupts();
   m_Color.Foreground = FB_BGRA8888_YELLOW;
 
+  RamLogMirror(Buffer, NumberOfBytes);
   while (Buffer < Final) {
     FbConPutCharWithFactor(*Buffer++, FBCON_COMMON_MSG, SCALE_FACTOR);
   }
