@@ -78,5 +78,5 @@
   gQcomTokenSpaceGuid.PcdDebugUartPortBase|0xa84000|UINT64|0x00000a701
   # RAM debug log ring (SDM632/ZB633KL stage-1, no UART hardware). 0 = disabled.
   # When non-zero: ring base/size mirrored by FrameBufferSerialPortLib, dumpable via root after reboot.
-  gQcomTokenSpaceGuid.PcdRamLogBase|0x9CC00000|UINT32|0x00000a702
-  gQcomTokenSpaceGuid.PcdRamLogSize|0x00010000|UINT32|0x00000a703
+  gQcomTokenSpaceGuid.PcdRamLogBase|0x9CCF7000|UINT32|0x00000a702
+  gQcomTokenSpaceGuid.PcdRamLogSize|0x00008000|UINT32|0x00000a703
