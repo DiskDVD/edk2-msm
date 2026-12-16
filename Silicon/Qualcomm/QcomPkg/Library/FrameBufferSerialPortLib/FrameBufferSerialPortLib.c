@@ -24,10 +24,11 @@ UINTN gHeight = FixedPcdGet32(PcdMipiFrameBufferHeight);
 UINTN gBpp    = FixedPcdGet32(PcdMipiFrameBufferPixelBpp);
 UINTN delay = FixedPcdGet32(PcdMipiFrameBufferDelay);
 
-/* RAM debug ring mirror (SDM632/ZB633KL stage-1, no UART adapter).
-   Mirrors every SerialPortWrite byte into PcdRamLog ring so the log
-   survives reboot and can be dumped from Android with root. */
+/* Persistent RAM debug ring. PcdRamLogBase/Size must refer to a dedicated
+   reserved region, never to SEC heap, stacks, page tables, or live UEFI data.
+   Warm-reset retention is platform-dependent; cold boot/power loss clears it. */
 #define RAMLOG_MAGIC 0x3333425AUL /* 'ZB33' */
+#define RAMLOG_HEADER_XOR 0xA55A3CC3UL
 STATIC VOID
 RamLogMirror(IN CONST UINT8 *Buffer, IN UINTN NumberOfBytes)
 {
@@ -36,17 +37,20 @@ RamLogMirror(IN CONST UINT8 *Buffer, IN UINTN NumberOfBytes)
   UINT32 *Hdr;
   UINT32  Pos;
   UINT32  RingSize;
+  UINT32  Check;
   CHAR8  *Ring;
 
   if (Base == 0 || Size <= 16) {
     return;
   }
   Hdr = (UINT32 *)(UINTN)Base;
-  if (Hdr[0] != RAMLOG_MAGIC) {
+  Check = ~(Hdr[0] ^ Hdr[1] ^ Hdr[2] ^ RAMLOG_HEADER_XOR);
+  if ((Hdr[0] != RAMLOG_MAGIC) || (Hdr[3] != Check)) {
     ZeroMem((VOID *)(UINTN)Base, Size);
     Hdr[0] = RAMLOG_MAGIC;
     Hdr[1] = 0;
     Hdr[2] = 0;
+    Hdr[3] = ~(Hdr[0] ^ Hdr[1] ^ Hdr[2] ^ RAMLOG_HEADER_XOR);
   }
   RingSize = Size - 16;
   Pos      = Hdr[1] % RingSize;
@@ -57,6 +61,9 @@ RamLogMirror(IN CONST UINT8 *Buffer, IN UINTN NumberOfBytes)
   }
   Hdr[1] = Pos;
   Hdr[2] += (UINT32)NumberOfBytes;
+  Hdr[3] = ~(Hdr[0] ^ Hdr[1] ^ Hdr[2] ^ RAMLOG_HEADER_XOR);
+  /* Make payload and metadata visible to the next boot stage/reset. */
+  WriteBackDataCacheRange((VOID *)(UINTN)Base, Size);
 }
 
 // Module-used internal routine
