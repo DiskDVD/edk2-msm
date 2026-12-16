@@ -65,8 +65,8 @@ FV = FvMain
 ################################################################################
 
 [FV.FvMain]
-BlockSize          = 0x40
-NumBlocks          = 0         # This FV gets compressed so make it just big enough
+BlockSize          = 0x1000
+NumBlocks          = 0x2000    # Matches the directly mapped 32 MiB SDM632 FD (0x1000 * 0x2000)
 FvAlignment        = 8         # FV alignment and FV attributes setting.
 ERASE_POLARITY     = 1
 MEMORY_MAPPED      = TRUE
