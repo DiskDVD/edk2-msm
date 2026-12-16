@@ -45,14 +45,44 @@ GetFdt(VOID)
   #else
   FdtAddress = *(EFI_PHYSICAL_ADDRESS*)FixedPcdGet64 (PcdDeviceTreeStore);
 
-  if (FdtAddress < PcdGet64(PcdSystemMemoryBase)){
-    DEBUG((EFI_D_INFO, "Invalid Device Tree Address\n"));
-    return NULL;
+  /* Valid FDT: in DRAM and magic 0xd00dfeed (LE word 0xedfe0dd0). */
+  if (FdtAddress < PcdGet64(PcdSystemMemoryBase) ||
+      FdtAddress == 0 ||
+      *((volatile UINT32 *)(UINTN)FdtAddress) != 0xEDFE0DD0)
+  {
+    DEBUG((EFI_D_ERROR, "Invalid Device Tree Address 0x%lx, trying embedded\n", FdtAddress));
+    {
+      extern UINT8 gEmbeddedFdtBlob[];
+      FdtAddress = (EFI_PHYSICAL_ADDRESS)(UINTN)gEmbeddedFdtBlob;
+    }
+    if (*((volatile UINT32 *)(UINTN)FdtAddress) != 0xEDFE0DD0) {
+      DEBUG((EFI_D_ERROR, "Embedded FDT magic bad, scanning RAM\n"));
+      FdtAddress = 0;
+      {
+        EFI_PHYSICAL_ADDRESS p;
+        for (p = 0x80000000UL; p < 0x82000000UL; p += 4) {
+          if (*((volatile UINT32 *)(UINTN)p) == 0xEDFE0DD0) {
+            UINT32 Sz = *((volatile UINT32 *)(UINTN)(p + 4));
+            /* totalsize is big-endian in FDT */
+            Sz = ((Sz & 0xFF) << 24) | ((Sz & 0xFF00) << 8) |
+                 ((Sz & 0xFF0000) >> 8) | ((Sz >> 24) & 0xFF);
+            if (Sz > 256 && Sz < 0x100000) {
+              FdtAddress = p;
+              break;
+            }
+          }
+        }
+      }
+      if (FdtAddress == 0) {
+        DEBUG((EFI_D_ERROR, "No usable FDT found\n"));
+        return NULL;
+      }
+    }
   }
   #endif
 
   DEBUG((EFI_D_INFO, "Device Tree Address: 0x%016lx\n", FdtAddress));
-  return get_fdt_from_pointer ((VOID*)FdtAddress);
+  return get_fdt_from_pointer ((VOID*)(UINTN)FdtAddress);
 }
 
 STATIC
