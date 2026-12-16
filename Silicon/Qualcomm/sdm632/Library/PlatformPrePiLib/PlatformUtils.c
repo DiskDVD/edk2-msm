@@ -3,6 +3,7 @@
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
+#include <Library/CacheMaintenanceLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/HobLib.h>
 #include <Library/SerialPortLib.h>
@@ -35,6 +36,7 @@ VOID InitializeSharedUartBuffers(VOID)
 #define RAMLOG_BASE   0x9CCF7000UL
 #define RAMLOG_SIZE   0x00008000UL
 #define RAMLOG_MAGIC  0x3333425AUL /* 'ZB33' */
+#define RAMLOG_HEADER_XOR 0xA55A3CC3UL
 
 STATIC UINTN  mRamLogPos   = 0;
 STATIC UINTN  mRamLogTotal = 0;
@@ -44,7 +46,10 @@ STATIC VOID
 RamLogInit(VOID)
 {
   UINT32 *Hdr = (UINT32 *)(UINTN)RAMLOG_BASE;
-  if (Hdr[0] == RAMLOG_MAGIC) {
+  UINT32  Check;
+
+  Check = ~(Hdr[0] ^ Hdr[1] ^ Hdr[2] ^ RAMLOG_HEADER_XOR);
+  if ((Hdr[0] == RAMLOG_MAGIC) && (Hdr[3] == Check)) {
     mRamLogPos   = Hdr[1] % (RAMLOG_SIZE - 16);
     mRamLogTotal = Hdr[2];
   } else {
@@ -52,8 +57,10 @@ RamLogInit(VOID)
     Hdr[0] = RAMLOG_MAGIC;
     Hdr[1] = 0;
     Hdr[2] = 0;
+    Hdr[3] = ~(Hdr[0] ^ Hdr[1] ^ Hdr[2] ^ RAMLOG_HEADER_XOR);
     mRamLogPos = 0;
     mRamLogTotal = 0;
+    WriteBackDataCacheRange((VOID *)(UINTN)RAMLOG_BASE, RAMLOG_SIZE);
   }
   mRamLogInit = TRUE;
 }
