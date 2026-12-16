@@ -1,0 +1,6 @@
+/sys/class/input/input0/name:qpnp_pon
+/sys/class/input/input1/name:cdfinger_input
+/sys/class/input/input2/name:NVTCapacitiveTouchScreen
+/sys/class/input/input3/name:soc:gpio_keys
+/sys/class/input/input4/name:msm8953-snd-card-mtp Headset Jack
+/sys/class/input/input5/name:msm8953-snd-card-mtp Button Jack

@@ -1,0 +1,152 @@
+00079000-0007917f : qusb_phy_base
+004a8000-004a8fff : tsens_srot_physical
+004a9000-004a9fff : tsens_tm_physical
+004ab000-004ab003 : pshold-base
+01000000-012fffff : pinctrl_regs
+0193f244-0193f247 : vls_clamp_reg
+01b00020-01b0002f : csi_clk_mux
+01b00030-01b00033 : csiphy_clk_mux
+01b00038-01b0003b : csiphy_clk_mux
+01b00040-01b00043 : csiphy_clk_mux
+01b04000-01b040ff : cpp
+01b0c000-01b0ffff : cci
+01b18000-01b18017 : cpp_hw
+01b1c000-01b1c3ff : jpeg_hw
+01b30000-01b303ff : csid
+01b30400-01b307ff : csid
+01b30800-01b30bff : csid
+01b31000-01b314ff : ispif
+01b34000-01b34fff : csiphy
+01b35000-01b35fff : csiphy
+01b36000-01b36fff : csiphy
+01c00000-01c3ffff : kgsl-3d0
+01c40000-01c4ffff : /soc/arm,smmu-kgsl@1c40000
+01e00000-01e3ffff : base
+0200a000-0200c0ff : cnfg
+0200f000-0200ffff : core
+02400000-02bfffff : chnls
+02c00000-033fffff : obsrvr
+03800000-039fffff : intr
+04020000-0402003f : rmb_base
+04080000-040800ff : qdsp6_base
+06002000-06002fff : stm-base
+  06002000-06002fff : stm-base
+06003000-06003fff : tpda-base
+  06003000-06003fff : tpda-base
+06010000-06010fff : cti-base
+  06010000-06010fff : cti-base
+06011000-06011fff : cti-base
+  06011000-06011fff : cti-base
+06012000-06012fff : cti-base
+  06012000-06012fff : cti-base
+06013000-06013fff : cti-base
+  06013000-06013fff : cti-base
+06014000-06014fff : cti-base
+  06014000-06014fff : cti-base
+06015000-06015fff : cti-base
+  06015000-06015fff : cti-base
+06016000-06016fff : cti-base
+  06016000-06016fff : cti-base
+06017000-06017fff : cti-base
+  06017000-06017fff : cti-base
+06018000-06018fff : cti-base
+  06018000-06018fff : cti-base
+06019000-06019fff : cti-base
+  06019000-06019fff : cti-base
+0601a000-0601afff : cti-base
+  0601a000-0601afff : cti-base
+0601b000-0601bfff : cti-base
+  0601b000-0601bfff : cti-base
+0601c000-0601cfff : cti-base
+  0601c000-0601cfff : cti-base
+0601d000-0601dfff : cti-base
+  0601d000-0601dfff : cti-base
+0601e000-0601efff : cti-base
+  0601e000-0601efff : cti-base
+0601f000-0601ffff : cti-base
+  0601f000-0601ffff : cti-base
+06021000-06021fff : funnel-base
+  06021000-06021fff : funnel-base
+06026000-06026fff : replicator-base
+  06026000-06026fff : replicator-base
+06027000-06027fff : tmc-base
+  06027000-06027fff : tmc-base
+06028000-06028fff : tmc-base
+  06028000-06028fff : tmc-base
+06100000-06100fff : funnel-base
+  06100000-06100fff : funnel-base
+0610c000-0610cfff : cti-base
+  0610c000-0610cfff : cti-base
+06110000-06110fff : tpdm-base
+  06110000-06110fff : tpdm-base
+06120000-06120fff : funnel-base
+  06120000-06120fff : funnel-base
+06124000-06124fff : cti-base
+  06124000-06124fff : cti-base
+06128000-06128fff : cti-base
+  06128000-06128fff : cti-base
+06130000-06130fff : funnel-base
+  06130000-06130fff : funnel-base
+06132000-06132fff : funnel-base
+  06132000-06132fff : funnel-base
+06134000-06134fff : cti-base
+  06134000-06134fff : cti-base
+06139000-06139fff : cti-base
+  06139000-06139fff : cti-base
+0613c000-0613cfff : cti-base
+  0613c000-0613cfff : cti-base
+06198000-06198fff : cti-base
+  06198000-06198fff : cti-base
+06199000-06199fff : cti-base
+  06199000-06199fff : cti-base
+0619a000-0619afff : cti-base
+  0619a000-0619afff : cti-base
+0619b000-0619bfff : cti-base
+  0619b000-0619bfff : cti-base
+0619c000-0619cfff : /soc/etm@619c000
+0619d000-0619dfff : /soc/etm@619d000
+0619e000-0619efff : /soc/etm@619e000
+0619f000-0619ffff : /soc/etm@619f000
+061a1000-061a1fff : funnel-base
+  061a1000-061a1fff : funnel-base
+061b1000-061b1fff : cti-base
+  061b1000-061b1fff : cti-base
+061b3000-061b3fff : /soc/etm@61b3000
+061b5000-061b5fff : cti-base
+  061b5000-061b5fff : cti-base
+061b7000-061b7fff : /soc/etm@61b7000
+061b9000-061b9fff : cti-base
+  061b9000-061b9fff : cti-base
+061bb000-061bbfff : /soc/etm@61bb000
+061bd000-061bdfff : cti-base
+  061bd000-061bdfff : cti-base
+061bf000-061bffff : /soc/etm@61bf000
+061d0000-061d0fff : funnel-base
+  061d0000-061d0fff : funnel-base
+0700c100-0700c8cf : /soc/ssusb@7000000/dwc3@7000000
+07803000-0780afff : /soc/sdcc1ice@7803000
+07824900-07824dff : hc_mem
+07864900-07864dff : hc_mem
+07884000-078a2fff : /soc/qcom,sps-dma@7884000
+078b6000-078b65ff : 78b6000.i2c
+078b7000-078b75ff : 78b7000.i2c
+07af5000-07af55ff : 7af5000.i2c
+09280000-093fffff : stm-stimulus-base
+0a0120a8-0a0120af : alarms_txctl
+0a012448-0a01244f : alarms_tactl
+0a08040c-0a080413 : wlan_tx_status
+0a080488-0a08048f : wlan_tx_phy_aborts
+0a080c00-0a080c00 : pronto_mcu_base
+0a080fb0-0a080fb7 : wlan_brdg_err_source
+0a100400-0a1005ff : pronto_a2xb_base
+0a205050-0a20524f : pronto_ccpu_base
+0a219000-0a21901f : pronto_saw2_base
+0a21b000-0a21dfff : pronto_phy_base
+0b017000-0b017fff : msm-watchdog
+10000000-849fffff : System RAM
+  10080000-119fffff : Kernel code
+  12000000-129d6fff : Kernel data
+86800000-86bfffff : System RAM
+8ee00000-f18aefff : System RAM
+f18af000-f1ffffff : reserved
+f2000000-ffffffff : System RAM

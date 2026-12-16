@@ -1,0 +1,146 @@
+=== 1. МОДЕЛЬ И ЧИП ===
+Model: QRD SKU3
+Compatible: qcom,sdm450
+
+=== 2. ОПЕРАТИВНАЯ ПАМЯТЬ (memory) ===
+dt_extracted/base/memory reg: ['0x0', '0x10000000', '0x0', '0x70000000', '0x0', '0x80000000', '0x0', '0x80000000']
+
+=== 3. ЗАРЕЗЕРВИРОВАННАЯ ПАМЯТЬ (reserved-memory) ===
+adsp_fw_region@0: ['0x0', '0x8d600000', '0x0', '0x1100000']
+dfps_data_mem@90000000: ['0x0', '0x90000000', '0x0', '0x1000']
+modem_region@0: ['0x0', '0x86c00000', '0x0', '0x6a00000']
+other_ext_region@0: ['0x0', '0x84a00000', '0x0', '0x1e00000']
+ramoops@9ff00000: ['0x0', '0xb0000000', '0x0', '0x400000']
+splash_region@0x90001000: ['0x0', '0x90001000', '0x0', '0x13ff000']
+wcnss_fw_region@0: ['0x0', '0x8e700000', '0x0', '0x700000']
+
+=== 4. ФРЕЙМБУФЕР / ЭКРАН (cont_splash / framebuffer) ===
+Node: dt_extracted/base/reserved-memory/splash_region@0x90001000
+  reg: hex=['0x0', '0x90001000', '0x0', '0x13ff000'] | str='     ?'
+  name: hex=['0x73706c61', '0x73685f72', '0x6567696f'] | str='splash_region'
+  phandle: hex=['0xb0'] | str=''
+  label: hex=['0x636f6e74', '0x5f73706c', '0x6173685f', '0x6d656d00'] | str='cont_splash_mem'
+Node: dt_extracted/base/soc/qcom,mdss_mdp@1a00000/qcom,mdss_fb_primary
+  name: hex=['0x71636f6d', '0x2c6d6473', '0x735f6662', '0x5f707269', '0x6d617279'] | str='qcom,mdss_fb_primary'
+  compatible: hex=['0x71636f6d', '0x2c6d6473', '0x732d6662'] | str='qcom,mdss-fb'
+  cell-index: hex=['0x0'] | str=''
+  phandle: hex=['0xb5'] | str=''
+Node: dt_extracted/base/soc/qcom,mdss_mdp@1a00000/qcom,mdss_fb_primary/qcom,cont-splash-memory
+  name: hex=['0x71636f6d', '0x2c636f6e', '0x742d7370', '0x6c617368', '0x2d6d656d', '0x6f727900'] | str='qcom,cont-splash-memory'
+  linux,contiguous-region: hex=['0xb0'] | str=''
+Node: dt_extracted/base/soc/qcom,mdss_mdp@1a00000/qcom,mdss_fb_secondary
+  name: hex=['0x71636f6d', '0x2c6d6473', '0x735f6662', '0x5f736563', '0x6f6e6461'] | str='qcom,mdss_fb_secondary'
+  cell-index: hex=['0x2'] | str=''
+  phandle: hex=['0xb6'] | str=''
+  compatible: hex=['0x71636f6d', '0x2c6d6473', '0x732d6662'] | str='qcom,mdss-fb'
+Node: dt_extracted/base/soc/qcom,mdss_mdp@1a00000/qcom,mdss_fb_wfd
+  name: hex=['0x71636f6d', '0x2c6d6473', '0x735f6662', '0x5f776664'] | str='qcom,mdss_fb_wfd'
+  phandle: hex=['0xc5'] | str=''
+  cell-index: hex=['0x1'] | str=''
+  compatible: hex=['0x71636f6d', '0x2c6d6473', '0x732d6662'] | str='qcom,mdss-fb'
+
+=== 5. ТАЧСКРИН И ВВОД (inputs.txt) ===
+/sys/class/input/input0/name:qpnp_pon
+/sys/class/input/input1/name:cdfinger_input
+/sys/class/input/input2/name:NVTCapacitiveTouchScreen
+/sys/class/input/input3/name:soc:gpio_keys
+/sys/class/input/input4/name:msm8953-snd-card-mtp Headset Jack
+/sys/class/input/input5/name:msm8953-snd-card-mtp Button Jack
+
+=== 6. ДИСПЛЕЙ И ФРЕЙМБУФЕР ИЗ DMESG ===
+[51050.571103] mdss_dsi_panel_bklt_dcs: level=0
+[51098.717887] mdss_dsi_panel_bklt_dcs: level=980
+[51098.851569] mdss_dsi_panel_bklt_dcs: level=980
+[51099.592815] mdss_dsi_panel_bklt_dcs: level=0
+[51100.945356] mdss_dsi_panel_bklt_dcs: level=980
+[51100.995577] mdss_dsi_panel_bklt_dcs: level=980
+[51109.973826] mdss_dsi_panel_bklt_dcs: level=883
+[51110.004028] mdss_dsi_panel_bklt_dcs: level=787
+[51110.037055] mdss_dsi_panel_bklt_dcs: level=626
+[51110.071621] mdss_dsi_panel_bklt_dcs: level=514
+[51110.103801] mdss_dsi_panel_bklt_dcs: level=418
+[51110.137772] mdss_dsi_panel_bklt_dcs: level=353
+[51110.170897] mdss_dsi_panel_bklt_dcs: level=289
+[51110.204279] mdss_dsi_panel_bklt_dcs: level=225
+[51112.238311] mdss_dsi_panel_bklt_dcs: level=0
+[51114.325485] mdss_dsi_panel_bklt_dcs: level=225
+[51114.375682] mdss_dsi_panel_bklt_dcs: level=980
+[51160.579612] mdss_dsi_panel_bklt_dcs: level=915
+[51160.610837] mdss_dsi_panel_bklt_dcs: level=819
+[51160.645077] mdss_dsi_panel_bklt_dcs: level=578
+[51160.677799] mdss_dsi_panel_bklt_dcs: level=530
+[51160.711491] mdss_dsi_panel_bklt_dcs: level=434
+[51160.745952] mdss_dsi_panel_bklt_dcs: level=353
+[51160.781084] mdss_dsi_panel_bklt_dcs: level=289
+[51160.814632] mdss_dsi_panel_bklt_dcs: level=241
+[51160.844519] mdss_dsi_panel_bklt_dcs: level=225
+[51166.887307] mdss_dsi_panel_bklt_dcs: level=0
+[51174.378857] mdss_dsi_panel_bklt_dcs: level=225
+[51174.429034] mdss_dsi_panel_bklt_dcs: level=980
+[51175.481707] mdss_dsi_panel_bklt_dcs: level=0
+[51228.141703] mdss_dsi_panel_bklt_dcs: level=980
+[51228.191933] mdss_dsi_panel_bklt_dcs: level=980
+[51283.805996] mdss_dsi_panel_bklt_dcs: level=899
+[51283.840669] mdss_dsi_panel_bklt_dcs: level=803
+[51283.867303] mdss_dsi_panel_bklt_dcs: level=642
+[51283.900839] mdss_dsi_panel_bklt_dcs: level=514
+[51283.935518] mdss_dsi_panel_bklt_dcs: level=434
+[51283.970280] mdss_dsi_panel_bklt_dcs: level=353
+[51284.001590] mdss_dsi_panel_bklt_dcs: level=289
+[51284.034939] mdss_dsi_panel_bklt_dcs: level=241
+[51284.069005] mdss_dsi_panel_bklt_dcs: level=225
+[51290.076818] mdss_dsi_panel_bklt_dcs: level=0
+[51616.977186] mdss_dsi_panel_bklt_dcs: level=225
+[51617.094259] mdss_dsi_panel_bklt_dcs: level=980
+[51665.367384] mdss_dsi_panel_bklt_dcs: level=947
+[51665.401394] mdss_dsi_panel_bklt_dcs: level=755
+[51665.434477] mdss_dsi_panel_bklt_dcs: level=610
+[51665.467846] mdss_dsi_panel_bklt_dcs: level=498
+[51665.501897] mdss_dsi_panel_bklt_dcs: level=401
+[51665.534969] mdss_dsi_panel_bklt_dcs: level=337
+[51665.568133] mdss_dsi_panel_bklt_dcs: level=273
+[51665.602234] mdss_dsi_panel_bklt_dcs: level=225
+[51668.527830] mdss_dsi_panel_bklt_dcs: level=241
+[51668.559899] mdss_dsi_panel_bklt_dcs: level=273
+[51668.592556] mdss_dsi_panel_bklt_dcs: level=321
+[51668.625676] mdss_dsi_panel_bklt_dcs: level=385
+[51668.659326] mdss_dsi_panel_bklt_dcs: level=482
+[51668.693648] mdss_dsi_panel_bklt_dcs: level=578
+[51668.728049] mdss_dsi_panel_bklt_dcs: level=723
+[51668.759713] mdss_dsi_panel_bklt_dcs: level=915
+[51668.792619] mdss_dsi_panel_bklt_dcs: level=980
+[52221.247703] mdss_dsi_panel_bklt_dcs: level=0
+[52232.586256] mdss_dsi_panel_bklt_dcs: level=980
+[52232.636338] mdss_dsi_panel_bklt_dcs: level=980
+[52425.830566] mdss_dsi_panel_bklt_dcs: level=0
+[52427.495763] mdss_dsi_panel_bklt_dcs: level=980
+[52427.647872] mdss_dsi_panel_bklt_dcs: level=980
+[52435.306508] mdss_dsi_panel_bklt_dcs: level=964
+[52435.336295] mdss_dsi_panel_bklt_dcs: level=851
+[52435.368741] mdss_dsi_panel_bklt_dcs: level=691
+[52435.402840] mdss_dsi_panel_bklt_dcs: level=546
+[52435.436831] mdss_dsi_panel_bklt_dcs: level=450
+[52435.469134] mdss_dsi_panel_bklt_dcs: level=369
+[52435.503713] mdss_dsi_panel_bklt_dcs: level=305
+[52435.535946] mdss_dsi_panel_bklt_dcs: level=273
+[52435.569363] mdss_dsi_panel_bklt_dcs: level=225
+[52437.588336] mdss_dsi_panel_bklt_dcs: level=0
+[52632.888561] mdss_dsi_panel_bklt_dcs: level=225
+[52632.938675] mdss_dsi_panel_bklt_dcs: level=980
+[52861.433857] mdss_dsi_panel_bklt_dcs: level=0
+[52910.453801] mdss_dsi_panel_bklt_dcs: level=980
+[52910.503937] mdss_dsi_panel_bklt_dcs: level=980
+[52935.416099] mdss_dsi_panel_bklt_dcs: level=915
+[52935.453780] mdss_dsi_panel_bklt_dcs: level=739
+[52935.486118] mdss_dsi_panel_bklt_dcs: level=594
+[52935.523967] mdss_dsi_panel_bklt_dcs: level=482
+[52935.553702] mdss_dsi_panel_bklt_dcs: level=401
+[52935.588971] mdss_dsi_panel_bklt_dcs: level=337
+[52935.623240] mdss_dsi_panel_bklt_dcs: level=273
+[52935.657613] mdss_dsi_panel_bklt_dcs: level=225
+[52941.731135] mdss_dsi_panel_bklt_dcs: level=0
+[52949.510024] mdss_dsi_panel_bklt_dcs: level=225
+[52949.560328] mdss_dsi_panel_bklt_dcs: level=980
+[53058.516116] mdss_dsi_panel_bklt_dcs: level=0
+[53243.182872] mdss_dsi_panel_bklt_dcs: level=980
+[53243.232989] mdss_dsi_panel_bklt_dcs: level=980
