@@ -24,6 +24,9 @@
   gQcomTokenSpaceGuid.PcdMipiFrameBufferPixelBpp|24
   gQcomTokenSpaceGuid.PcdMipiFrameBufferVisibleWidth|720
   gQcomTokenSpaceGuid.PcdMipiFrameBufferVisibleHeight|1520
+  # Dedicated reserved 32 KiB log buffer; isolated to ZB633KL.
+  gQcomTokenSpaceGuid.PcdRamLogBase|0x9CCF7000
+  gQcomTokenSpaceGuid.PcdRamLogSize|0x00008000
 
   # Simple Init
   gSimpleInitTokenSpaceGuid.PcdGuiDefaultDPI|288
