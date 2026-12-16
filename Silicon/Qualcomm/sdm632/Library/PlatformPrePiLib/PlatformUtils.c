@@ -69,11 +69,11 @@ VOID UartInit(VOID)
   RamLogInit();
   InitializeSharedUartBuffers();
 
-  DEBUG((EFI_D_INFO, "\nRenegade Project edk2-msm (AArch64)\n"));
+  DEBUG((EFI_D_ERROR, "\n[PREPI 00] Renegade Project edk2-msm (AArch64)\n"));
   DEBUG(
       (EFI_D_INFO, "Firmware version %s built %a %a\n\n",
        (CHAR16 *)PcdGetPtr(PcdFirmwareVersionString), __TIME__, __DATE__));
-  DEBUG((EFI_D_INFO, "SDM632 RamLog ring at 0x%x size 0x%x\n", RAMLOG_BASE, RAMLOG_SIZE));
+  DEBUG((EFI_D_ERROR, "[PREPI LOG] RAM log ring at 0x%x size 0x%x\n", RAMLOG_BASE, RAMLOG_SIZE));
 }
 
 VOID PlatformInitialize()
