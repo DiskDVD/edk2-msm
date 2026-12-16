@@ -27,8 +27,20 @@ _StackSize:
   .quad FixedPcdGet32(PcdPrePiStackSize)
 
 _ModuleEntryPoint:
+  /* ABL on SDM632 often leaves x0=0. Use embedded DTB if x0 is NULL or not an FDT. */
+  cbz  x0, use_embedded_fdt
+  ldr  w11, [x0]
+  movz w12, #0x0DD0
+  movk w12, #0xEDFE, lsl #16
+  cmp  w11, w12
+  b.eq save_fdt_ptr
+use_embedded_fdt:
+  /* gEmbeddedFdtBlob provided by PlatformPrePiLib/EmbeddedFdtData.c */
+  adrp x0, gEmbeddedFdtBlob
+  add  x0, x0, :lo12:gEmbeddedFdtBlob
+save_fdt_ptr:
   mov x10, FixedPcdGet64 (PcdDeviceTreeStore)
-  str x0, [x10] // oh my fdt
+  str x0, [x10]
 
   mov x0, #0
   mov x1, #0
