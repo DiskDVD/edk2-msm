@@ -154,11 +154,11 @@ PrePiMain(
 
       DxeFile = (EFI_FFS_FILE_HEADER *)FileHandle;
       DxeFileSize = (*(UINT32 *)DxeFile->Size) & 0x00FFFFFF;
-      DEBUG((EFI_D_ERROR, "[PREPI 04b.0] DXE FFS=%p GUID=%g type=0x%x attrs=0x%x size=0x%x\\n",
+      DEBUG((EFI_D_ERROR, "[PREPI 04b.0] DXE FFS=%p GUID=%g type=0x%x attrs=0x%x size=0x%x\n",
              DxeFile, &DxeFile->Name, DxeFile->Type, DxeFile->Attributes, DxeFileSize));
 
       if (DxeFileSize < sizeof (EFI_FFS_FILE_HEADER)) {
-        DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] FFS file shorter than header\\n"));
+        DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] FFS file shorter than header\n"));
         ASSERT (FALSE);
         return;
       }
@@ -172,7 +172,7 @@ PrePiMain(
         UINT32 RemainingBytes = SectionBytes - ParsedBytes;
 
         if (RemainingBytes < sizeof (EFI_COMMON_SECTION_HEADER)) {
-          DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] truncated section header index=%u off=0x%x remain=0x%x\\n",
+          DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] truncated section header index=%u off=0x%x remain=0x%x\n",
                  SectionIndex, ParsedBytes, RemainingBytes));
           ASSERT (FALSE);
           return;
@@ -180,31 +180,31 @@ PrePiMain(
 
         HeaderBytes = IS_SECTION2 (Section) ? sizeof (EFI_COMMON_SECTION_HEADER2) : sizeof (EFI_COMMON_SECTION_HEADER);
         if (RemainingBytes < HeaderBytes) {
-          DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] truncated extended header index=%u off=0x%x remain=0x%x\\n",
+          DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] truncated extended header index=%u off=0x%x remain=0x%x\n",
                  SectionIndex, ParsedBytes, RemainingBytes));
           ASSERT (FALSE);
           return;
         }
 
         SectionLength = IS_SECTION2 (Section) ? SECTION2_SIZE (Section) : SECTION_SIZE (Section);
-        DEBUG((EFI_D_ERROR, "[PREPI 04b.1] section[%u] off=0x%x type=0x%x hdr=0x%x len=0x%x\\n",
+        DEBUG((EFI_D_ERROR, "[PREPI 04b.1] section[%u] off=0x%x type=0x%x hdr=0x%x len=0x%x\n",
                SectionIndex, ParsedBytes, Section->Type, HeaderBytes, SectionLength));
 
         if ((SectionLength < HeaderBytes) || (SectionLength > RemainingBytes)) {
-          DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] invalid section[%u] len=0x%x remain=0x%x\\n",
+          DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] invalid section[%u] len=0x%x remain=0x%x\n",
                  SectionIndex, SectionLength, RemainingBytes));
           ASSERT (FALSE);
           return;
         }
 
         if ((Section->Type == EFI_SECTION_COMPRESSION) || (Section->Type == EFI_SECTION_GUID_DEFINED)) {
-          DEBUG((EFI_D_ERROR, "[PREPI 04b.2] encapsulated section at index=%u; nested decode follows\\n", SectionIndex));
+          DEBUG((EFI_D_ERROR, "[PREPI 04b.2] encapsulated section at index=%u; nested decode follows\n", SectionIndex));
           break;
         }
 
         OccupiedBytes = (SectionLength + 3) & ~3U;
         if (OccupiedBytes > RemainingBytes) {
-          DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] aligned section exceeds file index=%u\\n", SectionIndex));
+          DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] aligned section exceeds file index=%u\n", SectionIndex));
           ASSERT (FALSE);
           return;
         }
@@ -214,13 +214,14 @@ PrePiMain(
         SectionIndex++;
       }
 
-      DEBUG((EFI_D_ERROR, "[PREPI 04b.3] section preflight: parsed=0x%x total=0x%x count=%u\\n",
+      DEBUG((EFI_D_ERROR, "[PREPI 04b.3] section preflight: parsed=0x%x total=0x%x count=%u\n",
              ParsedBytes, SectionBytes, SectionIndex));
     }
 
-    DEBUG((EFI_D_ERROR, "[PREPI 04b.4] calling FfsFindSectionData(PE32)\\n"));
+    PeCoffImage = NULL;
+    DEBUG((EFI_D_ERROR, "[PREPI 04b.4] calling FfsFindSectionData(PE32)\n"));
     Status = FfsFindSectionData (EFI_SECTION_PE32, FileHandle, &PeCoffImage);
-    DEBUG((EFI_D_ERROR, "[PREPI 04b.5] FfsFindSectionData returned: %r image=%p\\n", Status, PeCoffImage));
+    DEBUG((EFI_D_ERROR, "[PREPI 04b.5] FfsFindSectionData returned: %r image=%p\n", Status, PeCoffImage));
     ASSERT_EFI_ERROR (Status);
 
     Status = LoadPeCoffImage (PeCoffImage, &ImageAddress, &ImageSize, &EntryPoint);
