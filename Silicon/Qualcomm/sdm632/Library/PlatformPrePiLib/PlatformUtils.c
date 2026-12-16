@@ -26,14 +26,14 @@ VOID InitializeSharedUartBuffers(VOID)
 
 /*
  * RAM debug log ring (SDM632 stage-1, no UART hardware available).
- * 64 KiB ring at 0x9CC00000..0x9CC0FFFF inside the "SEC Heap" region
- * reserved in PlatformMemoryMapLib. Survives reboot (DRAM not cleared
- * by ABL) and can be dumped from Android via root:
- *   adb shell "su -c 'dd if=/dev/mem bs=1 skip=\$((0x9CC00000)) count=65536'"
- * Layout: [UINT32 magic='ZB33'][UINT32 write_pos][UINT32 total_written][bytes...]
+ * 32 KiB ring at 0x9CCF7000..0x9CCFEFFF, the dedicated "Log Buffer"
+ * reservation in PlatformMemoryMapLib (not SEC Heap or live UEFI allocations).
+ * It may survive warm reset while DRAM retention is maintained; it is not
+ * persistent across power loss/cold boot. Recovery extraction is provided
+ * by tools/dump-uefi-ramlog.sh. Header: magic, write_pos, total_written, checksum.
  */
-#define RAMLOG_BASE   0x9CC00000UL
-#define RAMLOG_SIZE   0x00010000UL
+#define RAMLOG_BASE   0x9CCF7000UL
+#define RAMLOG_SIZE   0x00008000UL
 #define RAMLOG_MAGIC  0x3333425AUL /* 'ZB33' */
 
 STATIC UINTN  mRamLogPos   = 0;
