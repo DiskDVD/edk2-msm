@@ -93,34 +93,35 @@ PrePiMain(
   SetBootMode (BOOT_WITH_DEFAULT_SETTINGS);
 
   // Initialize Platform HOBs (CpuHob and FvHob)
-  DEBUG((EFI_D_INFO, "PlatformPeim In \n"));
+  DEBUG((EFI_D_ERROR, "[PREPI 01] PlatformPeim: enter\n"));
   Status = PlatformPeim();
-  ASSERT_EFI_ERROR (Status);
+  if (EFI_ERROR (Status)) { DEBUG((EFI_D_ERROR, "[PREPI FATAL 01] PlatformPeim failed: %r\n", Status)); ASSERT_EFI_ERROR (Status); return; }
+  DEBUG((EFI_D_ERROR, "[PREPI 01] PlatformPeim: OK\n"));
 
   // Now, the HOB List has been initialized, we can register performance information
   // PERF_START (NULL, "PEI", NULL, StartTimeStamp);
 
   // SEC phase needs to run library constructors by hand.
-  DEBUG((EFI_D_INFO, "ProcessLibraryConstructorList In \n"));
+  DEBUG((EFI_D_ERROR, "[PREPI 02] Constructors: enter\n"));
   ProcessLibraryConstructorList();
-  DEBUG((EFI_D_INFO, "ProcessLibraryConstructorList Out %r\n", Status));
+  DEBUG((EFI_D_ERROR, "[PREPI 02] Constructors: returned\n"));
 
   // Assume the FV that contains the SEC (our code) also contains a compressed FV.
-  DEBUG((EFI_D_INFO, "DecompressFirstFv In \n"));
-  DEBUG((EFI_D_INFO, "FdBase=0x%llx FdSize=0x%x FvBase=0x%llx FvSize=0x%x\n",
+  DEBUG((EFI_D_ERROR, "[PREPI 03] DecompressFirstFv: enter\n"));
+  DEBUG((EFI_D_ERROR, "[PREPI MAP] FD=0x%llx+0x%x FV=0x%llx+0x%x\n",
          PcdGet64(PcdFdBaseAddress), PcdGet32(PcdFdSize),
          PcdGet64(PcdFvBaseAddress), PcdGet32(PcdFvSize)));
   Status = DecompressFirstFv();
-  DEBUG((EFI_D_INFO, "DecompressFirstFv Out %r\n", Status));
+  DEBUG((EFI_D_ERROR, "[PREPI 03] DecompressFirstFv: %r\n", Status));
   /* Nested compressed FV is optional: SDM632 uses a single uncompressed FvMain. */
   if (Status == EFI_NOT_FOUND) {
-    DEBUG((EFI_D_INFO, "No nested FV_IMAGE (expected for single-FV layout)\n"));
+    DEBUG((EFI_D_ERROR, "[PREPI 03] No nested FV_IMAGE; continuing with direct FvMain\n"));
     Status = EFI_SUCCESS;
   }
   ASSERT_EFI_ERROR (Status);
 
   // Load the DXE Core and transfer control to it (bisect markers, SDM632 stage-1)
-  DEBUG((EFI_D_INFO, "LoadDxeCoreFromFv In \n"));
+  DEBUG((EFI_D_ERROR, "[PREPI 04] DXE core lookup: enter\n"));
   {
     EFI_PEI_FV_HANDLE     VolumeHandle;
     EFI_PEI_FILE_HANDLE   FileHandle = NULL;
@@ -132,27 +133,27 @@ PrePiMain(
     VOID                 *Hob;
 
     Status = FfsAnyFvFindFirstFile (EFI_FV_FILETYPE_DXE_CORE, &VolumeHandle, &FileHandle);
-    DEBUG((EFI_D_INFO, "FindDxeCoreFile %r handle=%p vol=%p\n", Status, FileHandle, VolumeHandle));
+    DEBUG((EFI_D_ERROR, "[PREPI 04a] FfsAnyFvFindFirstFile(DXE_CORE): %r file=%p volume=%p\n", Status, FileHandle, VolumeHandle));
     ASSERT_EFI_ERROR (Status);
 
     Status = FfsFindSectionData (EFI_SECTION_PE32, FileHandle, &PeCoffImage);
-    DEBUG((EFI_D_INFO, "FindPe32Section %r img=%p\n", Status, PeCoffImage));
+    DEBUG((EFI_D_ERROR, "[PREPI 04b] FfsFindSectionData(PE32): %r image=%p\n", Status, PeCoffImage));
     ASSERT_EFI_ERROR (Status);
 
     Status = LoadPeCoffImage (PeCoffImage, &ImageAddress, &ImageSize, &EntryPoint);
-    DEBUG((EFI_D_INFO, "LoadPeCoffImage %r at 0x%llx size=0x%llx entry=0x%llx\n",
+    DEBUG((EFI_D_ERROR, "[PREPI 04c] LoadPeCoffImage: %r base=0x%llx size=0x%llx entry=0x%llx\n",
            Status, (UINT64)ImageAddress, (UINT64)ImageSize, (UINT64)EntryPoint));
     ASSERT_EFI_ERROR (Status);
 
     Status = FfsGetFileInfo (FileHandle, &FvFileInfo);
-    DEBUG((EFI_D_INFO, "GetFileInfo %r\n", Status));
+    DEBUG((EFI_D_ERROR, "[PREPI 04d] FfsGetFileInfo: %r\n", Status));
     BuildModuleHob (&FvFileInfo.FileName, ImageAddress,
                     EFI_SIZE_TO_PAGES ((UINT32)ImageSize) * EFI_PAGE_SIZE, EntryPoint);
 
     Hob = GetHobList ();
-    DEBUG((EFI_D_INFO, "JumpDxeCore entry=0x%llx hob=%p\n", (UINT64)EntryPoint, Hob));
+    DEBUG((EFI_D_ERROR, "[PREPI 05] Jumping to DXE core: entry=0x%llx HOB=%p\n", (UINT64)EntryPoint, Hob));
     ((VOID (*)(VOID *))(UINTN)EntryPoint) (Hob);
-    DEBUG((EFI_D_INFO, "DxeCore returned (should not happen)\n"));
+    DEBUG((EFI_D_ERROR, "[PREPI FATAL 05] DXE core returned unexpectedly\n"));
     ASSERT (FALSE);
   }
   ASSERT_EFI_ERROR (Status);
