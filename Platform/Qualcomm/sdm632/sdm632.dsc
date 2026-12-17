@@ -23,8 +23,8 @@
 !include Silicon/Qualcomm/QcomPkg/QcomCommonDsc.inc
 
 [PcdsFixedAtBuild.common]
-  gArmTokenSpaceGuid.PcdSystemMemoryBase|0x80000000         # Starting address
-  gArmTokenSpaceGuid.PcdSystemMemorySize|0xFDFA0000         # Limit to 4GB Size here
+  gArmTokenSpaceGuid.PcdSystemMemoryBase|0x10000000         # Starting address (actual RAM base from DT)
+  gArmTokenSpaceGuid.PcdSystemMemorySize|0xF0000000         # 3GB total (0xF0000000) from DT: 0x70000000 + 0x80000000
 
   gArmTokenSpaceGuid.PcdCpuVectorBaseAddress|0x9CC8C000     # CPU Vectors
   gArmTokenSpaceGuid.PcdArmArchTimerFreqInHz|19200000
@@ -44,6 +44,12 @@
 
   gArmPlatformTokenSpaceGuid.PcdCoreCount|8
   gArmPlatformTokenSpaceGuid.PcdClusterCount|2
+
+  # FV location (must match FDF: FD at 0xCE000000, 32MB; FVMAIN at offset 0)
+  gArmTokenSpaceGuid.PcdFdBaseAddress|0xCE000000
+  gArmTokenSpaceGuid.PcdFdSize|0x02000000
+  gArmTokenSpaceGuid.PcdFvBaseAddress|0xCE000000
+  gArmTokenSpaceGuid.PcdFvSize|0x02000000
 
   #
   # SimpleInit

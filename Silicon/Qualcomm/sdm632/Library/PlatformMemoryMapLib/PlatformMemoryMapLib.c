@@ -1,9 +1,10 @@
 #include <Library/BaseLib.h>
 #include <Library/PlatformMemoryMapLib.h>
-/* SDM632 / ZB633KL map from DT: memory [0x10000000+0x70000000][0x80000000+0x80000000];
+/* SDM632 / ZB633KL map from DT: memory [0x10000000+0x70000000][0x80000000+0x80000000] = 3GB (0xF0000000);
    reserved other_ext 0x84A00000+0x1E00000, modem 0x86C00000+0x6A00000 (SMEM 0x86300000+0x100000),
    adsp_fw 0x8D600000+0x1100000, wcnss 0x8E700000+0x700000, splash 0x90001000+0x13FF000, ramoops 0xB0000000+0x400000.
-   FD at 0xCE000000+32MB is free of reservations. Heap 0xB0400000+0x1DC00000 ends at FD base. */
+   FD at 0xCE000000+32MB is free of reservations. Heap 0xB0400000+0x1DC00000 ends at FD base.
+   PcdSystemMemoryBase=0x10000000, PcdSystemMemorySize=0xF0000000 */
 static ARM_MEMORY_REGION_DESCRIPTOR_EX gDeviceMemoryDescriptorEx[] = {
     {"TLMM CSR",        0x01000000, 0x00300000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
     {"GCC CLK CTL",     0x01800000, 0x00080000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
