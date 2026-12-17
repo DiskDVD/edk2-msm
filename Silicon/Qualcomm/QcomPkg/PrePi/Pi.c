@@ -22,6 +22,69 @@ UINT64  mSystemMemoryEnd = FixedPcdGet64 (PcdSystemMemoryBase) +
 
 VOID EFIAPI ProcessLibraryConstructorList(VOID);
 
+typedef struct {
+  UINT64  X[31];
+  UINT64  Esr;
+  UINT64  Far;
+  UINT64  Elr;
+  UINT64  Spsr;
+  UINT64  CurrentEl;
+  UINT64  Vector;
+  UINT64  StackPointer;
+} PREPI_EXCEPTION_CONTEXT;
+
+/*
+ * Called by the emergency AArch64 vector stubs in ModuleEntryPoint.S.
+ * This intentionally does not attempt to recover: the register dump must
+ * remain on the framebuffer while the CPU is stopped.
+ */
+VOID
+EFIAPI
+PrePiExceptionHandler (
+  IN PREPI_EXCEPTION_CONTEXT  *Context
+  )
+{
+  DEBUG ((EFI_D_ERROR,
+    "\n\n========== PREPI CPU EXCEPTION ==========\n"
+    "Vector=%u offset=0x%x CurrentEL=EL%u\n"
+    "ESR=0x%016llx EC=0x%x ISS=0x%07x\n"
+    "FAR=0x%016llx ELR=0x%016llx SPSR=0x%016llx\n"
+    "Interrupted SP=0x%016llx\n",
+    (UINT32)Context->Vector,
+    (UINT32)(Context->Vector * 0x80),
+    (UINT32)(Context->CurrentEl >> 2),
+    Context->Esr,
+    (UINT32)((Context->Esr >> 26) & 0x3F),
+    (UINT32)(Context->Esr & 0x1FFFFFF),
+    Context->Far,
+    Context->Elr,
+    Context->Spsr,
+    Context->StackPointer));
+
+  DEBUG ((EFI_D_ERROR,
+    "X0=%016llx X1=%016llx X2=%016llx X3=%016llx\n"
+    "X4=%016llx X5=%016llx X6=%016llx X7=%016llx\n"
+    "X8=%016llx X9=%016llx X10=%016llx X11=%016llx\n"
+    "X12=%016llx X13=%016llx X14=%016llx X15=%016llx\n"
+    "X16=%016llx X17=%016llx X18=%016llx X19=%016llx\n"
+    "X20=%016llx X21=%016llx X22=%016llx X23=%016llx\n"
+    "X24=%016llx X25=%016llx X26=%016llx X27=%016llx\n"
+    "X28=%016llx X29=%016llx X30=%016llx\n",
+    Context->X[0], Context->X[1], Context->X[2], Context->X[3],
+    Context->X[4], Context->X[5], Context->X[6], Context->X[7],
+    Context->X[8], Context->X[9], Context->X[10], Context->X[11],
+    Context->X[12], Context->X[13], Context->X[14], Context->X[15],
+    Context->X[16], Context->X[17], Context->X[18], Context->X[19],
+    Context->X[20], Context->X[21], Context->X[22], Context->X[23],
+    Context->X[24], Context->X[25], Context->X[26], Context->X[27],
+    Context->X[28], Context->X[29], Context->X[30]));
+
+  DEBUG ((EFI_D_ERROR,
+    "PREPI HALTED: capture ESR/FAR/ELR and power-cycle the device.\n"));
+  CpuDeadLoop ();
+}
+
+
 /* Diagnostic builds deliberately stop on fatal PREPI errors so the framebuffer
    retains the failure context instead of rebooting before it can be read. */
 STATIC VOID
@@ -31,13 +94,13 @@ PrePiFatalStop (
   )
 {
   DEBUG ((EFI_D_ERROR,
-    "\\n\\n========== PREPI FATAL =========="
-    "\\nStage: %a\\nStatus: %r (0x%llx)\\n",
+    "\n\n========== PREPI FATAL ==========\n"
+    "Stage: %a\nStatus: %r (0x%llx)\n",
     Stage, Status, (UINT64)Status));
 #if defined(PREPI_DEBUG_HALT)
   DEBUG ((EFI_D_ERROR,
-    "DEBUG HALT ENABLED: execution is intentionally stopped.\\n"
-    "Photograph this screen; power-cycle to continue.\\n"));
+    "DEBUG HALT ENABLED: execution is intentionally stopped.\n"
+    "Photograph this screen; power-cycle to continue.\n"));
   CpuDeadLoop ();
 #else
   ASSERT_EFI_ERROR (Status);
@@ -58,6 +121,7 @@ PrePiMain(
   UINTN MemorySize     = 0;
   UINTN UefiMemoryBase = 0;
   UINTN UefiMemorySize = 0;
+  VOID  *PrePiEntryStackBase = StackBase;
 
   // Architecture-specific initialization
   // Enable Floating Point
@@ -81,15 +145,37 @@ PrePiMain(
   // Declare UEFI region
   MemoryBase     = FixedPcdGet32(PcdSystemMemoryBase);
   MemorySize     = FixedPcdGet32(PcdSystemMemorySize);
-  UefiMemoryBase = FixedPcdGet32(PcdUefiMemPoolBase);
-  UefiMemorySize = FixedPcdGet32(PcdUefiMemPoolSize);
+  UefiMemoryBase = FixedPcdGet32 (PcdUefiMemPoolBase);
+  UefiMemorySize = FixedPcdGet32 (PcdUefiMemPoolSize);
   StackBase      = (VOID *)(UefiMemoryBase + UefiMemorySize - StackSize);
 
-  DEBUG(
-      (EFI_D_INFO | EFI_D_LOAD,
-       "UEFI Memory Base = 0x%llx, Size = 0x%llx \n"
-       "Stack Base = 0x%llx, Stack Size = 0x%llx \n",
-       UefiMemoryBase, UefiMemorySize, StackBase, StackSize));
+  DEBUG ((EFI_D_ERROR,
+    "[PREPI MEM] UEFI pool PCD: base=0x%llx size=0x%llx end=0x%llx\n"
+    "[PREPI MEM] Entry SEC stack: base=%p size=0x%llx; stack PCD base=0x%x size=0x%x\n"
+    "[PREPI MEM] HOB pool-top stack reservation: base=%p size=0x%llx; CurrentEL=0x%llx\n",
+    (UINT64)UefiMemoryBase,
+    (UINT64)UefiMemorySize,
+    (UINT64)(UefiMemoryBase + UefiMemorySize),
+    PrePiEntryStackBase,
+    (UINT64)StackSize,
+    FixedPcdGet32 (PcdPrePiStackBase),
+    FixedPcdGet32 (PcdPrePiStackSize),
+    StackBase,
+    (UINT64)StackSize,
+    (UINT64)ArmReadCurrentEL ()));
+
+  if ((UefiMemoryBase + UefiMemorySize) != FixedPcdGet64 (PcdFdBaseAddress)) {
+    DEBUG ((EFI_D_ERROR,
+      "[PREPI MEM WARNING] UEFI pool end 0x%llx != FD base 0x%llx (gap/overlap=0x%llx)\n",
+      (UINT64)(UefiMemoryBase + UefiMemorySize),
+      FixedPcdGet64 (PcdFdBaseAddress),
+      (UINT64)(FixedPcdGet64 (PcdFdBaseAddress) - (UefiMemoryBase + UefiMemorySize))));
+  }
+
+  DEBUG ((EFI_D_INFO | EFI_D_LOAD,
+    "UEFI Memory Base = 0x%llx, Size = 0x%llx\n"
+    "Stack Base = 0x%llx, Stack Size = 0x%llx\n",
+    (UINT64)UefiMemoryBase, (UINT64)UefiMemorySize, (UINT64)StackBase, (UINT64)StackSize));
 
   // Set up HOB
   HobList = HobConstructor(
@@ -103,8 +189,13 @@ PrePiMain(
       (VOID *)(UINTN)PcdGet64(PcdFdBaseAddress), PcdGet32(PcdFdSize));
 
   // Initialize MMU
-  Status = MemoryPeim(UefiMemoryBase, UefiMemorySize);
-  ASSERT_EFI_ERROR (Status);
+  DEBUG ((EFI_D_ERROR, "[PREPI MEM] MemoryPeim: enter\n"));
+  Status = MemoryPeim (UefiMemoryBase, UefiMemorySize);
+  DEBUG ((EFI_D_ERROR, "[PREPI MEM] MemoryPeim: %r\n", Status));
+  if (EFI_ERROR (Status)) {
+    PrePiFatalStop ("MemoryPeim", Status);
+    return;
+  }
 
   // Add HOBs
   BuildStackHob ((UINTN)StackBase, StackSize);
@@ -118,7 +209,10 @@ PrePiMain(
   // Initialize Platform HOBs (CpuHob and FvHob)
   DEBUG((EFI_D_ERROR, "[PREPI 01] PlatformPeim: enter\n"));
   Status = PlatformPeim();
-  if (EFI_ERROR (Status)) { DEBUG((EFI_D_ERROR, "[PREPI FATAL 01] PlatformPeim failed: %r\n", Status)); ASSERT_EFI_ERROR (Status); return; }
+  if (EFI_ERROR (Status)) {
+    PrePiFatalStop ("PlatformPeim", Status);
+    return;
+  }
   DEBUG((EFI_D_ERROR, "[PREPI 01] PlatformPeim: OK\n"));
 
   // Now, the HOB List has been initialized, we can register performance information
@@ -159,8 +253,7 @@ PrePiMain(
         "[PREPI 03c] No nested FV_IMAGE; direct FvMain layout is expected\n"));
       Status = EFI_SUCCESS;
     } else if (EFI_ERROR (Status)) {
-      DEBUG((EFI_D_ERROR, "[PREPI FATAL 03] FV_IMAGE search failed: %r\n", Status));
-      ASSERT_EFI_ERROR (Status);
+      PrePiFatalStop ("FV_IMAGE search", Status);
       return;
     } else {
       DEBUG((EFI_D_ERROR,
@@ -169,8 +262,7 @@ PrePiMain(
       Status = DecompressFirstFv();
       DEBUG((EFI_D_ERROR, "[PREPI 03e] DecompressFirstFv returned: %r\n", Status));
       if (EFI_ERROR (Status)) {
-        DEBUG((EFI_D_ERROR, "[PREPI FATAL 03] Nested FV processing failed: %r\n", Status));
-        ASSERT_EFI_ERROR (Status);
+        PrePiFatalStop ("DecompressFirstFv", Status);
         return;
       }
     }
@@ -192,7 +284,10 @@ PrePiMain(
 
     Status = FfsAnyFvFindFirstFile (EFI_FV_FILETYPE_DXE_CORE, &VolumeHandle, &FileHandle);
     DEBUG((EFI_D_ERROR, "[PREPI 04a] FfsAnyFvFindFirstFile(DXE_CORE): %r file=%p volume=%p\n", Status, FileHandle, VolumeHandle));
-    ASSERT_EFI_ERROR (Status);
+    if (EFI_ERROR (Status)) {
+      PrePiFatalStop ("DXE_CORE lookup", Status);
+      return;
+    }
 
     //
     // Validate and dump the DXE Core's top-level FFS section stream before
@@ -306,15 +401,26 @@ PrePiMain(
     DEBUG((EFI_D_ERROR, "[PREPI 04b.4] calling FfsFindSectionData(PE32)\n"));
     Status = FfsFindSectionData (EFI_SECTION_PE32, FileHandle, &PeCoffImage);
     DEBUG((EFI_D_ERROR, "[PREPI 04b.5] FfsFindSectionData returned: %r image=%p\n", Status, PeCoffImage));
-    ASSERT_EFI_ERROR (Status);
+    if (EFI_ERROR (Status) || (PeCoffImage == NULL)) {
+      PrePiFatalStop ("FfsFindSectionData(PE32)", EFI_ERROR (Status) ? Status : EFI_NOT_FOUND);
+      return;
+    }
 
+    DEBUG ((EFI_D_ERROR, "[PREPI 04c.0] LoadPeCoffImage enter: image=%p\n", PeCoffImage));
     Status = LoadPeCoffImage (PeCoffImage, &ImageAddress, &ImageSize, &EntryPoint);
     DEBUG((EFI_D_ERROR, "[PREPI 04c] LoadPeCoffImage: %r base=0x%llx size=0x%llx entry=0x%llx\n",
            Status, (UINT64)ImageAddress, (UINT64)ImageSize, (UINT64)EntryPoint));
-    ASSERT_EFI_ERROR (Status);
+    if (EFI_ERROR (Status)) {
+      PrePiFatalStop ("LoadPeCoffImage", Status);
+      return;
+    }
 
     Status = FfsGetFileInfo (FileHandle, &FvFileInfo);
     DEBUG((EFI_D_ERROR, "[PREPI 04d] FfsGetFileInfo: %r\n", Status));
+    if (EFI_ERROR (Status)) {
+      PrePiFatalStop ("FfsGetFileInfo", Status);
+      return;
+    }
     BuildModuleHob (&FvFileInfo.FileName, ImageAddress,
                     EFI_SIZE_TO_PAGES ((UINT32)ImageSize) * EFI_PAGE_SIZE, EntryPoint);
 
