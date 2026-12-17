@@ -45,6 +45,7 @@
   MemoryInitPeiLib
   PlatformPeiLib
   PlatformPrePiLib
+  PeCoffLib
   PrePiHobListPointerLib
   PrePiLib
   UfdtLib
