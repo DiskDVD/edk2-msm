@@ -1,3 +1,5 @@
+# ─── platform_pre_build ───
+# Generates embedded FDT fallback for when ABL doesn't pass FDT in x0
 function platform_pre_build(){
 	local DTB="${ROOTDIR}/Platform/Asus/sdm632/FdtBlob_compat/zb633kl.dtb"
 	local OUT="${ROOTDIR}/Silicon/Qualcomm/sdm632/Library/PlatformPrePiLib/EmbeddedFdtData.c"
@@ -18,6 +20,35 @@ function platform_pre_build(){
 		echo '};'
 	} > "${OUT}"
 	return 0
+}
+
+# ─── platform_build_kernel (SDM632 override) ───
+# Приклеиваем родной DTB ZB633KL к gzipped kernel, чтобы ABL/LK нашёл его
+# и передал адрес в x0. Ожидается boot.img header_version=0 (v0/v1).
+function platform_build_kernel(){
+    local FD="${WORKSPACE}/Build/${DEVICE}/${_MODE}_${TOOLCHAIN}/FV/${SOC_PLATFORM}_UEFI.fd"
+    local BOOTSHIM="${ROOTDIR}/tools/BootShim/BootShim.bin"
+    local DTB="${ROOTDIR}/Platform/${VENDOR_NAME}/${SOC_PLATFORM_L}/FdtBlob_compat/${PLATFORM_NAME}.dtb"
+    local OUT_GZ="${WORKSPACE}/uefi-${DEVICE}.img.gz"
+    local OUT_KERNEL="${WORKSPACE}/uefi-${DEVICE}-kernel"
+
+    echo "=== platform_build_kernel (sdm632 override) ==="
+    echo "FD:       ${FD}"
+    echo "BootShim: ${BOOTSHIM}"
+    echo "DTB:      ${DTB} ($(ls -lh "${DTB}" 2>/dev/null | awk '{print $5}'))"
+
+    # 1) BootShim + FD -> fd-bootshim
+    cat "${BOOTSHIM}" "${FD}" > "${FD}-bootshim" || return $?
+
+    # 2) gzip
+    gzip -c < "${FD}-bootshim" > "${OUT_GZ}" || return $?
+
+    # 3) append DTB (stock ABL/LK expects DTB appended to kernel field)
+    cat "${OUT_GZ}" "${DTB}" > "${OUT_KERNEL}" || return $?
+
+    # 4) verify DTB magic at tail
+    echo "Kernel size: $(stat -c%s "${OUT_KERNEL}")"
+    tail -c 8 "${OUT_KERNEL}" | od -tx4 -An | head -1
 }
 
 function platform_build_bootimg(){
