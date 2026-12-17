@@ -553,18 +553,15 @@ PrePiMain(
         return;
       }
 
-      DEBUG((EFI_D_ERROR, "[PREPI 04b.b] file header bytes:"));
-      {
-        CONST UINT8 *Raw = (CONST UINT8 *)FileHandle;
-        UINTN ByteIndex;
-        for (ByteIndex = 0; ByteIndex < sizeof (EFI_FFS_FILE_HEADER); ByteIndex++) {
-          DEBUG((EFI_D_ERROR, " %02x", Raw[ByteIndex]));
-        }
-        DEBUG((EFI_D_ERROR, "\n"));
-      }
-
+      //
+      // FfsAnyFvFindFirstFile() has already parsed this FFS header to locate
+      // EFI_FV_FILETYPE_DXE_CORE. Avoid a second byte-at-a-time dump here:
+      // it adds no validation value and can obscure whether the subsequent
+      // structured header read or the serial logger is responsible for a halt.
+      //
+      DEBUG((EFI_D_ERROR, "[PREPI 04b.b] FFS header decode: enter\n"));
       DxeFile = (EFI_FFS_FILE_HEADER *)FileHandle;
-      DEBUG((EFI_D_ERROR, "[PREPI 04b.c] raw header readable; decoding fields\n"));
+      DEBUG((EFI_D_ERROR, "[PREPI 04b.c] FFS header pointer=%p; decoding fields\n", DxeFile));
       DxeFileSize = ((UINT32)DxeFile->Size[0]) |
                     ((UINT32)DxeFile->Size[1] << 8) |
                     ((UINT32)DxeFile->Size[2] << 16);
