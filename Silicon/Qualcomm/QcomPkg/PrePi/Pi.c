@@ -8,6 +8,7 @@
 #include <Library/PrePiHobListPointerLib.h>
 #include <Library/CacheMaintenanceLib.h>
 #include <Library/PlatformPrePiLib.h>
+#include <Library/BaseLib.h>
 
 #include <Ppi/GuidedSectionExtraction.h>
 
@@ -20,6 +21,28 @@ UINT64  mSystemMemoryEnd = FixedPcdGet64 (PcdSystemMemoryBase) +
                            FixedPcdGet64 (PcdSystemMemorySize) - 1;
 
 VOID EFIAPI ProcessLibraryConstructorList(VOID);
+
+/* Diagnostic builds deliberately stop on fatal PREPI errors so the framebuffer
+   retains the failure context instead of rebooting before it can be read. */
+STATIC VOID
+PrePiFatalStop (
+  IN CONST CHAR8  *Stage,
+  IN EFI_STATUS   Status
+  )
+{
+  DEBUG ((EFI_D_ERROR,
+    "\\n\\n========== PREPI FATAL =========="
+    "\\nStage: %a\\nStatus: %r (0x%llx)\\n",
+    Stage, Status, (UINT64)Status));
+#if defined(PREPI_DEBUG_HALT)
+  DEBUG ((EFI_D_ERROR,
+    "DEBUG HALT ENABLED: execution is intentionally stopped.\\n"
+    "Photograph this screen; power-cycle to continue.\\n"));
+  CpuDeadLoop ();
+#else
+  ASSERT_EFI_ERROR (Status);
+#endif
+}
 
 VOID
 PrePiMain(
