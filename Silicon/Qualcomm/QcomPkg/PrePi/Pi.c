@@ -134,27 +134,25 @@ PrePiMain(
     if (Status == EFI_NOT_FOUND) {
       DEBUG((EFI_D_ERROR,
         "[PREPI 03c] No nested FV_IMAGE; direct FvMain layout is expected\n"));
+      Status = EFI_SUCCESS;
     } else if (EFI_ERROR (Status)) {
       DEBUG((EFI_D_ERROR, "[PREPI FATAL 03] FV_IMAGE search failed: %r\n", Status));
       ASSERT_EFI_ERROR (Status);
       return;
     } else {
       DEBUG((EFI_D_ERROR,
-        "[PREPI 03c] Nested FV_IMAGE found; DecompressFirstFv will process it\n"));
+        "[PREPI 03c] Nested FV_IMAGE found; processing it now\n"));
+      DEBUG((EFI_D_ERROR, "[PREPI 03d] DecompressFirstFv: enter\n"));
+      Status = DecompressFirstFv();
+      DEBUG((EFI_D_ERROR, "[PREPI 03e] DecompressFirstFv returned: %r\n", Status));
+      if (EFI_ERROR (Status)) {
+        DEBUG((EFI_D_ERROR, "[PREPI FATAL 03] Nested FV processing failed: %r\n", Status));
+        ASSERT_EFI_ERROR (Status);
+        return;
+      }
     }
   }
 
-  DEBUG((EFI_D_ERROR, "[PREPI 03d] DecompressFirstFv: enter\n"));
-  Status = DecompressFirstFv();
-  DEBUG((EFI_D_ERROR, "[PREPI 03e] DecompressFirstFv returned: %r\n", Status));
-
-  /* A missing nested FV is normal for the SDM632 single-FV layout. */
-  if (Status == EFI_NOT_FOUND) {
-    DEBUG((EFI_D_ERROR,
-      "[PREPI 03f] No nested FV_IMAGE to decompress; continuing with direct FvMain\n"));
-    Status = EFI_SUCCESS;
-  }
-  ASSERT_EFI_ERROR (Status);
   DEBUG((EFI_D_ERROR, "[PREPI 03] Nested FV discovery/decompression: complete\n"));
 
   // Load the DXE Core and transfer control to it (bisect markers, SDM632 stage-1)
