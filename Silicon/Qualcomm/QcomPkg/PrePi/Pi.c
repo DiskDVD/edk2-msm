@@ -9,6 +9,8 @@
 #include <Library/CacheMaintenanceLib.h>
 #include <Library/PlatformPrePiLib.h>
 #include <Library/BaseLib.h>
+#include <Library/MemoryAllocationLib.h>
+#include <Library/PeCoffLib.h>
 
 #include <Ppi/GuidedSectionExtraction.h>
 
@@ -105,6 +107,238 @@ PrePiFatalStop (
 #else
   ASSERT_EFI_ERROR (Status);
 #endif
+}
+
+
+/*
+ * The upstream PrePiLib implementation of LoadPeCoffImage() uses ASSERT()
+ * for every PE/COFF failure. That bypasses PrePiFatalStop() and hides which
+ * operation failed on devices where ASSERT dead-loops or triggers a watchdog.
+ *
+ * Keep the standard EDK2 load sequence, but report every result and return
+ * errors to the platform's fatal-stop handler.
+ */
+STATIC
+EFI_STATUS
+PrePiLoadPeCoffImage (
+  IN  VOID                  *PeCoffImage,
+  OUT EFI_PHYSICAL_ADDRESS  *ImageAddress,
+  OUT UINT64                *ImageSize,
+  OUT EFI_PHYSICAL_ADDRESS  *EntryPoint
+  )
+{
+  RETURN_STATUS                 PeStatus;
+  PE_COFF_LOADER_IMAGE_CONTEXT  ImageContext;
+  EFI_PEI_HOB_POINTERS          Hob;
+  VOID                          *Buffer;
+  UINTN                         Pages;
+  UINTN                         AllocationSize;
+  UINTN                         HobCount;
+  BOOLEAN                       AllocationHobFound;
+  UINTN                         ByteIndex;
+  UINT64                        AvailableBytes;
+  UINT64                        RequiredBytes;
+
+  if ((PeCoffImage == NULL) || (ImageAddress == NULL) ||
+      (ImageSize == NULL) || (EntryPoint == NULL)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  *ImageAddress = 0;
+  *ImageSize    = 0;
+  *EntryPoint   = 0;
+
+  ZeroMem (&ImageContext, sizeof (ImageContext));
+  ImageContext.Handle    = PeCoffImage;
+  ImageContext.ImageRead = PeCoffLoaderImageReadFromMemory;
+
+  DEBUG ((EFI_D_ERROR, "[PECOFF 00] image source=%p first bytes:", PeCoffImage));
+  for (ByteIndex = 0; ByteIndex < 16; ByteIndex++) {
+    DEBUG ((EFI_D_ERROR, " %02x", ((CONST UINT8 *)PeCoffImage)[ByteIndex]));
+  }
+  DEBUG ((EFI_D_ERROR, "\n"));
+
+  //
+  // 1. Parse and validate the PE/COFF headers.
+  //
+  DEBUG ((EFI_D_ERROR, "[PECOFF 01] PeCoffLoaderGetImageInfo: enter\n"));
+  PeStatus = PeCoffLoaderGetImageInfo (&ImageContext);
+  DEBUG ((EFI_D_ERROR,
+    "[PECOFF 02] GetImageInfo: status=%r image_error=%u machine=0x%x subsystem=0x%x "
+    "preferred_base=0x%llx image_size=0x%llx section_align=0x%x headers=0x%llx "
+    "relocs_stripped=%u\n",
+    (EFI_STATUS)PeStatus,
+    ImageContext.ImageError,
+    ImageContext.Machine,
+    ImageContext.ImageType,
+    (UINT64)ImageContext.ImageAddress,
+    ImageContext.ImageSize,
+    ImageContext.SectionAlignment,
+    (UINT64)ImageContext.SizeOfHeaders,
+    ImageContext.RelocationsStripped));
+  if (PeStatus != RETURN_SUCCESS) {
+    return (EFI_STATUS)PeStatus;
+  }
+
+  if (ImageContext.ImageError != IMAGE_ERROR_SUCCESS) {
+    DEBUG ((EFI_D_ERROR, "[PECOFF FATAL] GetImageInfo extended error=%u\n",
+      ImageContext.ImageError));
+    return EFI_LOAD_ERROR;
+  }
+
+  if ((ImageContext.ImageSize == 0) ||
+      (ImageContext.ImageSize > (UINT64)(MAX_UINTN - EFI_PAGE_MASK))) {
+    DEBUG ((EFI_D_ERROR, "[PECOFF FATAL] invalid image size=0x%llx\n",
+      ImageContext.ImageSize));
+    return EFI_BAD_BUFFER_SIZE;
+  }
+
+  Pages = EFI_SIZE_TO_PAGES ((UINTN)ImageContext.ImageSize);
+  if ((Pages == 0) || (Pages > (MAX_UINTN / EFI_PAGE_SIZE))) {
+    DEBUG ((EFI_D_ERROR, "[PECOFF FATAL] invalid allocation pages=%u\n",
+      Pages));
+    return EFI_BAD_BUFFER_SIZE;
+  }
+
+  AllocationSize = Pages * EFI_PAGE_SIZE;
+
+  //
+  // 2. Verify that the PrePi HOB allocator has enough room before allocating.
+  //
+  Hob.Raw = GetHobList ();
+  if (Hob.Raw == NULL) {
+    DEBUG ((EFI_D_ERROR, "[PECOFF FATAL] HOB list is NULL before allocation\n"));
+    return EFI_NOT_READY;
+  }
+
+  if (Hob.HandoffInformationTable->EfiFreeMemoryTop <
+      Hob.HandoffInformationTable->EfiFreeMemoryBottom) {
+    DEBUG ((EFI_D_ERROR,
+      "[PECOFF FATAL] invalid HOB free range bottom=0x%llx top=0x%llx\n",
+      Hob.HandoffInformationTable->EfiFreeMemoryBottom,
+      Hob.HandoffInformationTable->EfiFreeMemoryTop));
+    return EFI_COMPROMISED_DATA;
+  }
+
+  AvailableBytes =
+    Hob.HandoffInformationTable->EfiFreeMemoryTop -
+    Hob.HandoffInformationTable->EfiFreeMemoryBottom;
+  RequiredBytes = (UINT64)AllocationSize + sizeof (EFI_HOB_MEMORY_ALLOCATION);
+
+  DEBUG ((EFI_D_ERROR,
+    "[PECOFF 03] allocation request pages=0x%x bytes=0x%x "
+    "free_bottom=0x%llx free_top=0x%llx available=0x%llx required=0x%llx\n",
+    Pages, AllocationSize,
+    Hob.HandoffInformationTable->EfiFreeMemoryBottom,
+    Hob.HandoffInformationTable->EfiFreeMemoryTop,
+    AvailableBytes, RequiredBytes));
+
+  if (AvailableBytes < RequiredBytes) {
+    DEBUG ((EFI_D_ERROR, "[PECOFF FATAL] insufficient PrePi free memory\n"));
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  //
+  // AllocatePages() creates a generic memory-allocation HOB of
+  // EfiBootServicesData. Convert that exact HOB to EfiBootServicesCode,
+  // matching the upstream AllocateCodePages() behavior.
+  //
+  DEBUG ((EFI_D_ERROR, "[PECOFF 04] AllocatePages: enter\n"));
+  Buffer = AllocatePages (Pages);
+  DEBUG ((EFI_D_ERROR, "[PECOFF 05] AllocatePages: returned=%p\n", Buffer));
+  if (Buffer == NULL) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  Hob.Raw = GetFirstHob (EFI_HOB_TYPE_MEMORY_ALLOCATION);
+  HobCount = 0;
+  AllocationHobFound = FALSE;
+  while (Hob.Raw != NULL) {
+    HobCount++;
+    if (Hob.MemoryAllocation->AllocDescriptor.MemoryBaseAddress ==
+        (EFI_PHYSICAL_ADDRESS)(UINTN)Buffer) {
+      DEBUG ((EFI_D_ERROR,
+        "[PECOFF 06] allocation HOB found base=0x%llx length=0x%llx old_type=%u\n",
+        Hob.MemoryAllocation->AllocDescriptor.MemoryBaseAddress,
+        Hob.MemoryAllocation->AllocDescriptor.MemoryLength,
+        Hob.MemoryAllocation->AllocDescriptor.MemoryType));
+
+      if (Hob.MemoryAllocation->AllocDescriptor.MemoryLength < AllocationSize) {
+        DEBUG ((EFI_D_ERROR,
+          "[PECOFF FATAL] allocation HOB too small: 0x%llx < 0x%x\n",
+          Hob.MemoryAllocation->AllocDescriptor.MemoryLength, AllocationSize));
+        return EFI_COMPROMISED_DATA;
+      }
+
+      Hob.MemoryAllocation->AllocDescriptor.MemoryType = EfiBootServicesCode;
+      AllocationHobFound = TRUE;
+      break;
+    }
+
+    Hob.Raw = GetNextHob (EFI_HOB_TYPE_MEMORY_ALLOCATION, GET_NEXT_HOB (Hob));
+  }
+
+  DEBUG ((EFI_D_ERROR, "[PECOFF 07] allocation HOB lookup: found=%u scanned=%u\n",
+    AllocationHobFound, HobCount));
+  if (!AllocationHobFound) {
+    return EFI_COMPROMISED_DATA;
+  }
+
+  //
+  // 3. Load the section data into the allocated image buffer.
+  //
+  ImageContext.ImageAddress = (EFI_PHYSICAL_ADDRESS)(UINTN)Buffer;
+  DEBUG ((EFI_D_ERROR,
+    "[PECOFF 08] PeCoffLoaderLoadImage: enter dest=0x%llx size=0x%llx\n",
+    (UINT64)ImageContext.ImageAddress, ImageContext.ImageSize));
+  PeStatus = PeCoffLoaderLoadImage (&ImageContext);
+  DEBUG ((EFI_D_ERROR,
+    "[PECOFF 09] LoadImage: status=%r image_error=%u entry=0x%llx fixup_size=0x%llx\n",
+    (EFI_STATUS)PeStatus, ImageContext.ImageError,
+    (UINT64)ImageContext.EntryPoint, (UINT64)ImageContext.FixupDataSize));
+  if ((PeStatus != RETURN_SUCCESS) ||
+      (ImageContext.ImageError != IMAGE_ERROR_SUCCESS)) {
+    return (PeStatus != RETURN_SUCCESS) ? (EFI_STATUS)PeStatus : EFI_LOAD_ERROR;
+  }
+
+  //
+  // 4. Apply relocations at the allocated destination address.
+  //
+  DEBUG ((EFI_D_ERROR, "[PECOFF 10] PeCoffLoaderRelocateImage: enter\n"));
+  PeStatus = PeCoffLoaderRelocateImage (&ImageContext);
+  DEBUG ((EFI_D_ERROR,
+    "[PECOFF 11] RelocateImage: status=%r image_error=%u entry=0x%llx\n",
+    (EFI_STATUS)PeStatus, ImageContext.ImageError,
+    (UINT64)ImageContext.EntryPoint));
+  if ((PeStatus != RETURN_SUCCESS) ||
+      (ImageContext.ImageError != IMAGE_ERROR_SUCCESS)) {
+    return (PeStatus != RETURN_SUCCESS) ? (EFI_STATUS)PeStatus : EFI_LOAD_ERROR;
+  }
+
+  if ((ImageContext.EntryPoint < ImageContext.ImageAddress) ||
+      ((ImageContext.EntryPoint - ImageContext.ImageAddress) >= ImageContext.ImageSize)) {
+    DEBUG ((EFI_D_ERROR,
+      "[PECOFF FATAL] entry point outside loaded image: base=0x%llx size=0x%llx entry=0x%llx\n",
+      (UINT64)ImageContext.ImageAddress,
+      ImageContext.ImageSize,
+      (UINT64)ImageContext.EntryPoint));
+    return EFI_LOAD_ERROR;
+  }
+
+  *ImageAddress = ImageContext.ImageAddress;
+  *ImageSize    = ImageContext.ImageSize;
+  *EntryPoint   = ImageContext.EntryPoint;
+
+  InvalidateInstructionCacheRange (
+    (VOID *)(UINTN)*ImageAddress,
+    (UINTN)*ImageSize
+    );
+
+  DEBUG ((EFI_D_ERROR,
+    "[PECOFF 12] complete: base=0x%llx size=0x%llx entry=0x%llx allocated=0x%x\n",
+    (UINT64)*ImageAddress, *ImageSize, (UINT64)*EntryPoint, AllocationSize));
+
+  return EFI_SUCCESS;
 }
 
 VOID
@@ -407,7 +641,7 @@ PrePiMain(
     }
 
     DEBUG ((EFI_D_ERROR, "[PREPI 04c.0] LoadPeCoffImage enter: image=%p\n", PeCoffImage));
-    Status = LoadPeCoffImage (PeCoffImage, &ImageAddress, &ImageSize, &EntryPoint);
+    Status = PrePiLoadPeCoffImage (PeCoffImage, &ImageAddress, &ImageSize, &EntryPoint);
     DEBUG((EFI_D_ERROR, "[PREPI 04c] LoadPeCoffImage: %r base=0x%llx size=0x%llx entry=0x%llx\n",
            Status, (UINT64)ImageAddress, (UINT64)ImageSize, (UINT64)EntryPoint));
     if (EFI_ERROR (Status)) {
@@ -422,7 +656,7 @@ PrePiMain(
       return;
     }
     BuildModuleHob (&FvFileInfo.FileName, ImageAddress,
-                    EFI_SIZE_TO_PAGES ((UINT32)ImageSize) * EFI_PAGE_SIZE, EntryPoint);
+                    EFI_SIZE_TO_PAGES ((UINTN)ImageSize) * EFI_PAGE_SIZE, EntryPoint);
 
     Hob = GetHobList ();
     DEBUG((EFI_D_ERROR, "[PREPI 05] Jumping to DXE core: entry=0x%llx HOB=%p\n", (UINT64)EntryPoint, Hob));
