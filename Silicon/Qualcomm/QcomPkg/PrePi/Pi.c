@@ -223,7 +223,8 @@ PrePiLoadPeCoffImage (
   AvailableBytes =
     Hob.HandoffInformationTable->EfiFreeMemoryTop -
     Hob.HandoffInformationTable->EfiFreeMemoryBottom;
-  RequiredBytes = (UINT64)AllocationSize + sizeof (EFI_HOB_MEMORY_ALLOCATION);
+  /* AllocatePages() may discard up to one page minus one byte to align the top. */
+  RequiredBytes = (UINT64)AllocationSize + EFI_PAGE_MASK + sizeof (EFI_HOB_MEMORY_ALLOCATION);
 
   DEBUG ((EFI_D_ERROR,
     "[PECOFF 03] allocation request pages=0x%x bytes=0x%x "
