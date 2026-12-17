@@ -8,6 +8,7 @@
 .set CTRL_SPAN_BIT, (1 << 23)
 
 GCC_ASM_IMPORT (CEntryPoint)
+GCC_ASM_IMPORT (PrePiExceptionHandler)
 GCC_ASM_IMPORT (SecondaryCEntryPoint)
 
 GCC_ASM_IMPORT (ArmEnableInstructionCache)
@@ -15,6 +16,7 @@ GCC_ASM_IMPORT (ArmEnableDataCache)
 GCC_ASM_IMPORT (ArmInvalidateTlb)
 
 GCC_ASM_EXPORT (_ModuleEntryPoint)
+GCC_ASM_EXPORT (PrePiExceptionVectorTable)
 GCC_ASM_EXPORT (SecondaryCpuEntry)
 
 .global _StackBase
@@ -25,6 +27,113 @@ _StackBase:
 
 _StackSize:
   .quad FixedPcdGet32(PcdPrePiStackSize)
+
+
+/*
+ * Emergency AArch64 exception vectors for the SEC/PrePi phase.
+ * Each architectural slot is 128 bytes; the complete table is 2 KiB aligned.
+ * Save the original x16 before using it to pass the vector number.
+ */
+.align 11
+PrePiExceptionVectorTable:
+  .macro PREPI_VECTOR_SLOT number
+    sub   sp, sp, #16
+    str   x16, [sp]
+    mov   x16, #\number
+    b     PrePiExceptionEntry
+    .space 112
+  .endm
+
+  PREPI_VECTOR_SLOT 0   /* Current EL, SP0, synchronous */
+  PREPI_VECTOR_SLOT 1   /* Current EL, SP0, IRQ */
+  PREPI_VECTOR_SLOT 2   /* Current EL, SP0, FIQ */
+  PREPI_VECTOR_SLOT 3   /* Current EL, SP0, SError */
+  PREPI_VECTOR_SLOT 4   /* Current EL, SPx, synchronous */
+  PREPI_VECTOR_SLOT 5   /* Current EL, SPx, IRQ */
+  PREPI_VECTOR_SLOT 6   /* Current EL, SPx, FIQ */
+  PREPI_VECTOR_SLOT 7   /* Current EL, SPx, SError */
+  PREPI_VECTOR_SLOT 8   /* Lower EL, AArch64, synchronous */
+  PREPI_VECTOR_SLOT 9   /* Lower EL, AArch64, IRQ */
+  PREPI_VECTOR_SLOT 10  /* Lower EL, AArch64, FIQ */
+  PREPI_VECTOR_SLOT 11  /* Lower EL, AArch64, SError */
+  PREPI_VECTOR_SLOT 12  /* Lower EL, AArch32, synchronous */
+  PREPI_VECTOR_SLOT 13  /* Lower EL, AArch32, IRQ */
+  PREPI_VECTOR_SLOT 14  /* Lower EL, AArch32, FIQ */
+  PREPI_VECTOR_SLOT 15  /* Lower EL, AArch32, SError */
+  .purgem PREPI_VECTOR_SLOT
+
+/*
+ * Context layout must match PREPI_EXCEPTION_CONTEXT in Pi.c:
+ * X[0..30], ESR, FAR, ELR, SPSR, CurrentEL, Vector, interrupted SP.
+ */
+PrePiExceptionEntry:
+  sub   sp, sp, #320
+  stp   x0,  x1,  [sp, #0]
+  stp   x2,  x3,  [sp, #16]
+  stp   x4,  x5,  [sp, #32]
+  stp   x6,  x7,  [sp, #48]
+  stp   x8,  x9,  [sp, #64]
+  stp   x10, x11, [sp, #80]
+  stp   x12, x13, [sp, #96]
+  stp   x14, x15, [sp, #112]
+  ldr   x9, [sp, #320]       /* Original x16 saved by vector slot */
+  str   x9, [sp, #128]
+  str   x16, [sp, #288]      /* Vector number from the slot */
+  stp   x17, x18, [sp, #136]
+  stp   x19, x20, [sp, #152]
+  stp   x21, x22, [sp, #168]
+  stp   x23, x24, [sp, #184]
+  stp   x25, x26, [sp, #200]
+  stp   x27, x28, [sp, #216]
+  stp   x29, x30, [sp, #232]
+
+  add   x9, sp, #336
+  str   x9, [sp, #296]       /* Interrupted SP */
+  mov   x16, sp
+  mrs   x9, CurrentEL
+  str   x9, [x16, #280]
+  /* Capture exception syndrome registers at the current exception level. */
+  cmp   x9, #4
+  b.eq  1f
+  cmp   x9, #8
+  b.eq  2f
+  cmp   x9, #12
+  b.eq  3f
+  /* Unknown EL: retain zeroed system fields and report the context. */
+  mov   x10, xzr
+  mov   x11, xzr
+  mov   x12, xzr
+  mov   x13, xzr
+  b     4f
+1:
+  mrs   x10, esr_el1
+  mrs   x11, far_el1
+  mrs   x12, elr_el1
+  mrs   x13, spsr_el1
+  b     4f
+2:
+  mrs   x10, esr_el2
+  mrs   x11, far_el2
+  mrs   x12, elr_el2
+  mrs   x13, spsr_el2
+  b     4f
+3:
+  mrs   x10, esr_el3
+  mrs   x11, far_el3
+  mrs   x12, elr_el3
+  mrs   x13, spsr_el3
+4:
+  str   x10, [sp, #248]
+  str   x11, [sp, #256]
+  str   x12, [sp, #264]
+  str   x13, [sp, #272]
+
+  mov   x0, sp
+  bl    PrePiExceptionHandler
+
+5:
+  wfe
+  b     5b
 
 _ModuleEntryPoint:
   /* ABL on SDM632 often leaves x0=0. Use embedded DTB if x0 is NULL or not an FDT. */
@@ -62,22 +171,14 @@ save_fdt_ptr:
   msr sctlr_el1, x0
 
 _SetupExceptionVector:
-  ldr x0, =FixedPcdGet64(PcdCpuVectorBaseAddress)
+  /* Install the real, 2 KiB-aligned AArch64 vector table in this SEC image. */
+  ldr x0, =PrePiExceptionVectorTable
   bl ArmWriteVBar
 
   mrs     x4, mpidr_el1
   and     x4, x4, #0xFFFF
   lsr     x4, x4, #8
   cbnz    x4, SecondaryCpuEntry
-
-  ldr x1, dead
-  add x2, x0, #0x800
-  mov x3, x0
-
-_FillVectors:
-  stp     x1, x1, [x3], #16 /* Fill every 16 byte */
-  cmp     x3, x2
-  b.lt    _FillVectors
 
 _DonNotTrap_VFP_SIMD:
   mrs x0, CPACR_EL1
