@@ -39,7 +39,7 @@ static ARM_MEMORY_REGION_DESCRIPTOR_EX gDeviceMemoryDescriptorEx[] = {
     {"Info Blk",        0x9CCFF000, 0x00001000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
     {"RAM Partition 2", 0x9CD00000, 0x03300000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
     {"Ramoops",         0xB0000000, 0x00400000, AddMem, MEM_RES, WRITE_COMBINEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
-    {"DXE Heap",        0xB0400000, 0x1DC00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+    {"DXE Heap",        0xB0400000, 0x1DC00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
     {"UEFI FD",         0xCE000000, 0x02000000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
     {"Terminator", 0, 0, 0, 0, 0, 0, 0}};
 ARM_MEMORY_REGION_DESCRIPTOR_EX *GetPlatformMemoryMap(void) { return gDeviceMemoryDescriptorEx; }

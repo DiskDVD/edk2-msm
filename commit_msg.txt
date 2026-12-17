@@ -1,0 +1,1 @@
+zb633kl: fix PcdSystemMemoryBase and Size to match device tree 3GB RAM at 0x10000000  
