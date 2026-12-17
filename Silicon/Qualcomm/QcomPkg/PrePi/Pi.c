@@ -210,10 +210,36 @@ PrePiMain(
       UINT32                     OccupiedBytes;
       UINT32                     SectionIndex;
 
+      //
+      // Keep the first reads byte-oriented. If the file handle is bad or the
+      // FV mapping is wrong, this gives us a marker before touching FFS fields.
+      //
+      DEBUG((EFI_D_ERROR, "[PREPI 04b.a] DXE file handle raw=%p\n", FileHandle));
+      if (((UINTN)FileHandle < (UINTN)PcdGet64 (PcdFvBaseAddress)) ||
+          ((UINTN)FileHandle + sizeof (EFI_FFS_FILE_HEADER) >
+           (UINTN)PcdGet64 (PcdFvBaseAddress) + PcdGet32 (PcdFvSize))) {
+        DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] DXE file handle outside FV bounds\n"));
+        CpuDeadLoop ();
+        return;
+      }
+
+      DEBUG((EFI_D_ERROR, "[PREPI 04b.b] file header bytes:"));
+      {
+        CONST UINT8 *Raw = (CONST UINT8 *)FileHandle;
+        UINTN ByteIndex;
+        for (ByteIndex = 0; ByteIndex < sizeof (EFI_FFS_FILE_HEADER); ByteIndex++) {
+          DEBUG((EFI_D_ERROR, " %02x", Raw[ByteIndex]));
+        }
+        DEBUG((EFI_D_ERROR, "\n"));
+      }
+
       DxeFile = (EFI_FFS_FILE_HEADER *)FileHandle;
-      DxeFileSize = (*(UINT32 *)DxeFile->Size) & 0x00FFFFFF;
-      DEBUG((EFI_D_ERROR, "[PREPI 04b.0] DXE FFS=%p GUID=%g type=0x%x attrs=0x%x size=0x%x\n",
-             DxeFile, &DxeFile->Name, DxeFile->Type, DxeFile->Attributes, DxeFileSize));
+      DEBUG((EFI_D_ERROR, "[PREPI 04b.c] raw header readable; decoding fields\n"));
+      DxeFileSize = ((UINT32)DxeFile->Size[0]) |
+                    ((UINT32)DxeFile->Size[1] << 8) |
+                    ((UINT32)DxeFile->Size[2] << 16);
+      DEBUG((EFI_D_ERROR, "[PREPI 04b.0] DXE FFS=%p type=0x%x attrs=0x%x size=0x%x\n",
+             DxeFile, DxeFile->Type, DxeFile->Attributes, DxeFileSize));
 
       if (DxeFileSize < sizeof (EFI_FFS_FILE_HEADER)) {
         DEBUG((EFI_D_ERROR, "[PREPI FATAL 04b] FFS file shorter than header\n"));
