@@ -1,1 +1,1 @@
-" zb633kl: fix DXE Heap XN bit - make executable for DXE core "execution  
+" zb633kl: disable watchdog + debug DXE core jump + cache flush before "jump  

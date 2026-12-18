@@ -469,6 +469,7 @@ PrePiMain(
   // SDM632 uses a direct, uncompressed FvMain, so EFI_NOT_FOUND is valid
   // only when the FV_IMAGE search itself completed normally.
   //
+  DEBUG((EFI_D_ERROR, "[PREPI 03a] About to call FfsAnyFvFindFirstFile(FV_IMAGE)\n"));
   {
     EFI_PEI_FV_HANDLE    NestedVolumeHandle = NULL;
     EFI_PEI_FILE_HANDLE  NestedFileHandle   = NULL;
@@ -480,7 +481,7 @@ PrePiMain(
                &NestedFileHandle
                );
     DEBUG((EFI_D_ERROR,
-      "[PREPI 03b] FV_IMAGE search: %r volume=%p file=%p\n",
+      "[PREPI 03b] FV_IMAGE search returned: %r volume=%p file=%p\n",
       Status, NestedVolumeHandle, NestedFileHandle));
 
     if (Status == EFI_NOT_FOUND) {
