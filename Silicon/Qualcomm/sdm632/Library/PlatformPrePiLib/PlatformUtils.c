@@ -281,4 +281,10 @@ VOID UartInit(VOID)
 VOID PlatformInitialize()
 {
   UartInit();
+
+  // Disable APSS Watchdog (lk2nd/ABL may leave it running)
+  // APSS_WDT_BASE = 0x17980000, APSS_WDT_ENABLE_OFFSET = 0x8
+  MmioWrite32(0x17980008, 0);
+
+  DEBUG((EFI_D_ERROR, "[PREPI] Watchdog disabled\\n"));
 }

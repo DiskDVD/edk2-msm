@@ -658,6 +658,13 @@ PrePiMain(
 
     Hob = GetHobList ();
     DEBUG((EFI_D_ERROR, "[PREPI 05] Jumping to DXE core: entry=0x%llx HOB=%p\n", (UINT64)EntryPoint, Hob));
+    DEBUG((EFI_D_ERROR, "[PREPI 05] DXE core ImageAddress=0x%llx ImageSize=0x%llx\n", (UINT64)ImageAddress, (UINT64)ImageSize));
+
+    // Ensure caches are clean before jumping to DXE core
+    InvalidateInstructionCacheRange ((VOID *)(UINTN)ImageAddress, (UINTN)ImageSize);
+    WriteBackDataCacheRange ((VOID *)(UINTN)ImageAddress, (UINTN)ImageSize);
+
+    DEBUG((EFI_D_ERROR, "[PREPI 05] Calling DXE core entry point...\n"));
     ((VOID (*)(VOID *))(UINTN)EntryPoint) (Hob);
     DEBUG((EFI_D_ERROR, "[PREPI FATAL 05] DXE core returned unexpectedly\n"));
     ASSERT (FALSE);
